@@ -31,11 +31,11 @@ Bring the native app to Debian and Ubuntu (and relatives such as Mint and Pop!_O
 ### Recording and publishing
 
 - **Re-take tone:** add a 1 kHz tone to the recording as a marker for a re-take, so it's easy to find when editing.
-- **More podcast hosts:** publish to rss.com and transistor.fm as well as Buzzsprout.
+- **More podcast hosts:** publish to rss.com and transistor.fm as well as Buzzsprout. Once transcription is in, each new host gets the same "this host already has a transcript" warning and the choice to replace it or keep it.
 
 ### Transcription
 
-Local transcription with Whisper, off by default. Turn it on and pick a model that fits your computer, from tiny up to turbo (English-only or multilingual, full size or a smaller quantized download). PodStudio downloads it and transcribes the voice track while it masters each episode. The transcript comes out as txt, srt and vtt, you can edit it inside the app, and it can be sent to Buzzsprout with the episode. It uses the C++ port, [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing leaves your computer except the model download. See the [plan](plans/transcription.md).
+Local transcription with Whisper, off by default. Turn it on and pick a model that fits your computer, from tiny up to turbo (English-only or multilingual, full size or a smaller quantized download). PodStudio downloads it and transcribes the voice track while it masters each episode. The transcript comes out as txt, srt and vtt, you can edit it inside the app, and it can be sent to your podcast host with the episode. If the host already has a transcript (Buzzsprout makes its own), PodStudio warns you and lets you choose whether to replace it. It uses the C++ port, [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing leaves your computer except the model download. See the [plan](plans/transcription.md).
 
 ### Script and prompter
 
