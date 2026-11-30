@@ -101,7 +101,7 @@ void App::init() {
     }
     if (std::getenv("PODSTUDIO_DEMO_ABOUT")) open_about_popup_ = true;
     if (std::getenv("PODSTUDIO_DEMO_RENDER") && have_proj_) render_async();      // previews: show a finished render
-    if (demo_ && engine_ok_) { std::string e; engine_.open_demo(e); source_name_ = "Demo signal"; have_cur_input_ = true; }
+    if (demo_ && engine_ok_ && !std::getenv("PODSTUDIO_DEMO_NOMIC")) { std::string e; engine_.open_demo(e); source_name_ = "Demo signal"; have_cur_input_ = true; }
 }
 
 void App::toast(const std::string& m) { toast_msg_ = m; toast_until_ = now_ + 3.2; }

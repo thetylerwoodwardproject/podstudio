@@ -19,8 +19,18 @@ const char* mode_short(const std::string& m) {
 }  // namespace
 
 void App::connect_overlay(ImVec2 pos, ImVec2 size) {
+    // Its own window, not the page's draw list: the cards are child windows, which draw on top of anything the page paints itself.
+    ImGui::SetNextWindowPos(pos);
+    ImGui::SetNextWindowSize(size);
+    ImGui::SetNextWindowFocus();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    const bool shown = ImGui::Begin("##connect", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                                         ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNav);
+    ImGui::PopStyleVar(2);
+    if (!shown) { ImGui::End(); return; }
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), hex(kBg, 0.93f), px(14));
+    dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), hex(kBg, 1.0f), px(14));
     const float cw = px(520), ch = show_other_inputs_ ? px(420) : px(300);
     ImVec2 c(pos.x + (size.x - cw) / 2, pos.y + std::max(px(10), (size.y - ch) / 2 - px(20)));
     dl->AddRectFilled(c, ImVec2(c.x + cw, c.y + ch), hex(kInset), px(16));
@@ -59,6 +69,7 @@ void App::connect_overlay(ImVec2 pos, ImVec2 size) {
         if (inputs_.empty()) ui::label_dim("No audio inputs found.");
         ImGui::EndChild();
     }
+    ImGui::End();
 }
 
 void App::page_session(ImVec2 avail) {
