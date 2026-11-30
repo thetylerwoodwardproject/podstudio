@@ -77,8 +77,9 @@ ImU32 parse_color(const char* css, ImU32 fallback) {
     return fallback;
 }
 
-void setup(float s) {
+void setup(float s, float raster) {
     scale = s;
+    if (raster <= 0.f) raster = s;
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
     static const ImWchar ranges[] = {0x0020, 0x00FF, 0x2010, 0x2027, 0x2190, 0x2193, 0x2212, 0x2212, 0x2022, 0x2022, 0};
@@ -86,7 +87,7 @@ void setup(float s) {
     cfg.OversampleH = 2; cfg.OversampleV = 2;
     cfg.PixelSnapH = false;
     auto add = [&](const char* b85, float size) {
-        return io.Fonts->AddFontFromMemoryCompressedBase85TTF(b85, size * s, &cfg, ranges);
+        return io.Fonts->AddFontFromMemoryCompressedBase85TTF(b85, size * raster, &cfg, ranges);
     };
     fonts.body = add(inter_regular_compressed_data_base85, 15.0f);
     fonts.sm = add(inter_regular_compressed_data_base85, 12.5f);
@@ -96,6 +97,7 @@ void setup(float s) {
     fonts.mono_lg = add(cousine_compressed_data_base85, 20.0f);
     fonts.mono_big = add(cousine_compressed_data_base85, 46.0f);
     io.FontDefault = fonts.body;
+    io.FontGlobalScale = s / raster;                    // 1 when they match; below 1 when the fonts were drawn finer than they are shown
 
     ImGuiStyle& st = ImGui::GetStyle();
     st = ImGuiStyle();

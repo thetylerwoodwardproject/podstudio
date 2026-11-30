@@ -73,33 +73,50 @@ add_test(NAME engine_tests COMMAND engine_tests ${CMAKE_BINARY_DIR})
 set_tests_properties(engine_tests PROPERTIES ENVIRONMENT "PODSTUDIO_NULL_AUDIO=1")
 
 # ---- the app
-option(PODSTUDIO_BUILD_APP "Build the PodStudio application (Windows)" ON)
-if(PODSTUDIO_BUILD_APP AND WIN32)
+option(PODSTUDIO_BUILD_APP "Build the PodStudio application (Windows and macOS)" ON)
+if(PODSTUDIO_BUILD_APP AND (WIN32 OR APPLE))
   add_library(imgui_lib STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp
     ${imgui_SOURCE_DIR}/imgui_widgets.cpp ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp)
   target_include_directories(imgui_lib PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/misc/cpp)
 
-  set(APP_SOURCES app/app.cpp app/engine.cpp app/theme.cpp app/widgets.cpp app/denoise.cpp
+  # The app code every platform shares. Each platform adds its own window, platform helpers, HTTP, credentials, MP3 and mic files.
+  set(APP_SOURCES app/app.cpp app/engine.cpp app/theme.cpp app/widgets.cpp app/denoise.cpp app/runtime.cpp
       app/page_session.cpp app/page_mic.cpp app/page_publish.cpp app/page_mix.cpp app/page_recordings.cpp app/page_script.cpp)
-  list(APPEND APP_SOURCES app/mp3_win32.cpp app/micctl_win32.cpp app/http_win32.cpp app/cred_win32.cpp)
 
-  add_executable(PodStudio WIN32 ${APP_SOURCES} app/platform_win32.cpp app/main_win32.cpp app/podstudio.rc
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp)
-  target_link_libraries(PodStudio PRIVATE d3d11 dxgi d3dcompiler dwmapi ole32 comdlg32 shell32 user32 gdi32 uuid mfplat mfreadwrite mfuuid setupapi hid winhttp advapi32)
-  add_executable(windows_tests tests/windows_tests.cpp app/engine.cpp app/mp3_win32.cpp app/micctl_win32.cpp app/http_win32.cpp app/cred_win32.cpp)
-  target_link_libraries(windows_tests PRIVATE pscore ole32 mfplat mfreadwrite mfuuid setupapi hid winhttp advapi32)
-  target_include_directories(windows_tests PRIVATE ${miniaudio_SOURCE_DIR})
-  if(MSVC)
-    target_compile_definitions(windows_tests PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
-    target_compile_options(windows_tests PRIVATE /utf-8)
-  endif()
-  if(MSVC)
-    target_link_options(PodStudio PRIVATE /MANIFEST:NO)                              # the manifest is embedded by podstudio.rc
-    target_compile_definitions(PodStudio PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX UNICODE _UNICODE)
-    target_compile_options(PodStudio PRIVATE /utf-8 /W3)
-  else()
-    target_link_options(PodStudio PRIVATE -static -mwindows -municode)
+  if(WIN32)
+    list(APPEND APP_SOURCES app/mp3_win32.cpp app/micctl_win32.cpp app/http_win32.cpp app/cred_win32.cpp)
+    add_executable(PodStudio WIN32 ${APP_SOURCES} app/platform_win32.cpp app/main_win32.cpp app/podstudio.rc
+      ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp)
+    target_link_libraries(PodStudio PRIVATE d3d11 dxgi d3dcompiler dwmapi ole32 comdlg32 shell32 user32 gdi32 uuid mfplat mfreadwrite mfuuid setupapi hid winhttp advapi32)
+    add_executable(windows_tests tests/windows_tests.cpp app/engine.cpp app/mp3_win32.cpp app/micctl_win32.cpp app/http_win32.cpp app/cred_win32.cpp)
+    target_link_libraries(windows_tests PRIVATE pscore ole32 mfplat mfreadwrite mfuuid setupapi hid winhttp advapi32)
+    target_include_directories(windows_tests PRIVATE ${miniaudio_SOURCE_DIR})
+    if(MSVC)
+      target_compile_definitions(windows_tests PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
+      target_compile_options(windows_tests PRIVATE /utf-8)
+    endif()
+    if(MSVC)
+      target_link_options(PodStudio PRIVATE /MANIFEST:NO)                              # the manifest is embedded by podstudio.rc
+      target_compile_definitions(PodStudio PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX UNICODE _UNICODE)
+      target_compile_options(PodStudio PRIVATE /utf-8 /W3)
+    else()
+      target_link_options(PodStudio PRIVATE -static -mwindows -municode)
+    endif()
+  elseif(APPLE)
+    # Dear ImGui's Mac and Metal backends are Objective-C++ and need ARC. The app's own Mac files are built the same way.
+    enable_language(OBJCXX)
+    add_library(imgui_mac STATIC ${imgui_SOURCE_DIR}/backends/imgui_impl_osx.mm ${imgui_SOURCE_DIR}/backends/imgui_impl_metal.mm)
+    target_link_libraries(imgui_mac PUBLIC imgui_lib)
+    target_include_directories(imgui_mac PUBLIC ${imgui_SOURCE_DIR}/backends)
+    target_compile_options(imgui_mac PRIVATE -fobjc-arc)
+    # Until the later milestones land, the Mac versions of the credential store, HTTP, MP3 and mic control are placeholders.
+    add_executable(PodStudio ${APP_SOURCES} app/platform_macos.mm app/stubs_macos.cpp app/main_macos.mm)
+    set_source_files_properties(app/platform_macos.mm app/main_macos.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(PodStudio PRIVATE imgui_mac
+      "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore" "-framework GameController"
+      "-framework Carbon" "-framework ImageIO" "-framework CoreGraphics" "-framework CoreAudio" "-framework AudioToolbox"
+      "-framework CoreFoundation")
   endif()
   foreach(t PodStudio)
     if(TARGET ${t})

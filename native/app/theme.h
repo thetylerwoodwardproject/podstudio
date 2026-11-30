@@ -44,7 +44,10 @@ extern Fonts fonts;
 
 // Loads fonts for the given UI scale (DPI) and applies the style. Call once before the first frame, and again
 // (after clearing the atlas) if the scale changes.
-void setup(float scale);
+// `ui_scale` is what px() multiplies by. `raster_scale` is how finely the fonts are drawn: it defaults to `ui_scale` (Windows, where
+// the window is measured in physical pixels). On a Mac the window is measured in points, so ui_scale is 1 and raster_scale is the
+// screen's backing scale (2 on a retina display): the fonts are drawn at twice the size and shown at half, which keeps text sharp.
+void setup(float ui_scale, float raster_scale = 0.f);
 extern float scale;
 inline float px(float v) { return v * scale; }
 
