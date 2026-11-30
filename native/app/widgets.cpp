@@ -668,4 +668,12 @@ bool setting_toggle(const char* id, const char* label, const char* sub, bool* v,
     return pressed;
 }
 
+// The app's mark in the sidebar: a dark rounded tile with a thin light border and a white microphone, as in the mockup. `p` is the top-left.
+void brand_mark(ImVec2 p, float size) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p, ImVec2(p.x + size, p.y + size), hex(0x09090b), px(10));
+    dl->AddRect(p, ImVec2(p.x + size, p.y + size), hex(0xffffff, 0.15f), px(10));
+    tab_icon(dl, 1, ImVec2(p.x + size / 2, p.y + size / 2), size * 0.5f, hex(0xfafafa));
+}
+
 }  // namespace ui

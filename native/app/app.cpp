@@ -675,8 +675,7 @@ void App::sidebar(float w, float h, bool compact) {
         if (hov && !compact) dl->AddRectFilled(ImVec2(bp.x - px(6), bp.y - px(2)), ImVec2(bp.x + iw + px(6), bp.y + bh + px(2)), hex(kSidebarActive, 0.6f), px(8));
         if (hov && compact) ImGui::SetTooltip("%s", have_proj_ ? proj_.name.c_str() : "No session");
         ImVec2 lp(bp.x, bp.y + (bh - px(36)) / 2);
-        dl->AddRectFilled(lp, ImVec2(lp.x + px(36), lp.y + px(36)), hex(kAccent), px(10));
-        dl->AddCircleFilled(ImVec2(lp.x + px(18), lp.y + px(18)), px(7), hex(0xffffff), 24);
+        ui::brand_mark(lp, px(36));
         if (!compact) {
             ui::text_at(dl, fonts.semibold, ImVec2(lp.x + px(48), bp.y + px(2)), hex(kText), "PodStudio");
             const std::string sname = ui::fit_text(fonts.sm, have_proj_ ? proj_.name : "No session", iw - px(48) - px(22));

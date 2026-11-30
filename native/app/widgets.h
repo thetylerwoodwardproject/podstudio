@@ -28,6 +28,8 @@ bool chip(const char* label, bool selected, float min_w = 0);
 // A sidebar row: page icon (0 Session, 1 Mic, 2 Mix, 3 Recordings, 4 Script, 5 Publish) and label, `w` pixels wide. When
 // `collapsed` only the icon shows, with the label as a tooltip. `badge` is an optional count at the right.
 bool nav_item(const char* id, int icon, const char* label, bool active, bool collapsed, float w, const char* badge = nullptr);
+// The app's mark for the sidebar: a dark tile with a white microphone. `p` is the top-left.
+void brand_mark(ImVec2 p, float size);
 // The top bar's sidebar toggle (a window with a left panel).
 bool icon_button(const char* id, const char* tip);
 bool primary_button(const char* label, float w = 0, float h = 0);
