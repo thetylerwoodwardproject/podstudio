@@ -45,6 +45,10 @@ public:
     void debug_set_page(int p) { page_ = Page(p); }
     void debug_select_session(int i);
     void debug_set_theme(bool use_dark);                 // --theme light|dark (not saved)
+    void debug_scroll_bottom() { debug_scroll_end_ = true; }
+    void debug_mic_advanced() {                          // --mic advanced: the Mic page in Advanced mode with every stage on
+        for (const char* k : {"advanced", "hpf", "comp_on", "gate_on", "exciter_on", "bottom_on", "processing"}) mic_flags_[k] = true;
+    }
     void debug_set_sidebar(bool collapsed) { sidebar_collapsed_ = collapsed; }   // --sidebar collapsed|open (not saved)
 
 private:
@@ -119,6 +123,9 @@ public:
     std::string root_;
     Page page_ = kSession;
     bool quit_ = false;
+    bool debug_scroll_end_ = false;                       // --scroll bottom: scroll the Session page to its end (screenshots)
+    int theme_pref_ = 2;                                  // 0 follow the system, 1 light, 2 dark (saved in settings.txt)
+    double theme_poll_ = 0;
     bool sidebar_collapsed_ = false;                      // saved in settings.txt; narrow windows also fold it
 
     // input

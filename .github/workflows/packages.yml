@@ -61,6 +61,9 @@ jobs:
           ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 0,1,2,3,4,5 -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
           ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 0,1 -Theme light -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
           ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 0 -Sidebar collapsed -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
+          ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 0 -Scroll bottom -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
+          ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 1 -Mic advanced -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
+          ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 1 -Mic advanced -Scroll bottom -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
       - name: Installer and portable zip
         shell: pwsh
         run: |
@@ -77,7 +80,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          foreach ($n in @("page0-dark-open", "page1-dark-open", "page0-light-open", "page1-light-open", "page0-dark-collapsed")) {
+          foreach ($n in @("page0-dark-open", "page0-dark-open-end", "page2-dark-open", "page1-dark-open-adv", "page1-dark-open-adv-end", "page0-light-open", "page1-light-open", "page0-dark-collapsed")) {
             if (Test-Path "shots\$n.jpg") {
               $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("shots\$n.jpg"))
               Write-Host "SCREENSHOT-BEGIN $n $($b64.Length)"

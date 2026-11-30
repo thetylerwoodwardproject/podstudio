@@ -93,6 +93,7 @@ void setup(float s) {
     fonts.semibold = add(inter_semibold_compressed_data_base85, 15.0f);
     fonts.title = add(inter_semibold_compressed_data_base85, 22.0f);
     fonts.mono = add(cousine_compressed_data_base85, 14.0f);
+    fonts.mono_lg = add(cousine_compressed_data_base85, 20.0f);
     fonts.mono_big = add(cousine_compressed_data_base85, 46.0f);
     io.FontDefault = fonts.body;
 

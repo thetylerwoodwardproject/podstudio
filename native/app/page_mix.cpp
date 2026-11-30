@@ -28,23 +28,24 @@ void App::page_mix(ImVec2 avail) {
             proj_.target_lufs = std::round(t); changed = true;
         }
         ImGui::Dummy(ImVec2(0, px(6)));
-        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Mute hotkeys in the master");
-        ImGui::SameLine(colw - px(36) - px(38));
-        if (ui::toggle("##hkmute", &proj_.hotkeys_muted)) { changed = true; engine_.set_hotkeys_muted(proj_.hotkeys_muted); }
-        ImGui::Dummy(ImVec2(0, px(10)));
-        ui::label_dim("True-peak ceiling");
-        ImGui::PushFont(fonts.semibold); ImGui::TextUnformatted("-1.0 dBTP  (4x oversampled)"); ImGui::PopFont();
+        if (ui::setting_toggle("##hkmute", "Mute hotkeys in the master", "Sounds stay live, but are left out of the render.", &proj_.hotkeys_muted, colw - px(36))) {
+            changed = true; engine_.set_hotkeys_muted(proj_.hotkeys_muted);
+        }
+        {
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const char* v = "-1.0 dBTP, 4x oversampled";
+            const ImVec2 vs = ui::text_size(fonts.mono, v), ls = ui::text_size(fonts.body, "True-peak ceiling");
+            ui::text_at(dl, fonts.body, ImVec2(p.x, p.y + px(2)), hex(kDim), "True-peak ceiling");
+            ui::text_at(dl, fonts.mono, ImVec2(p.x + colw - px(36) - vs.x, p.y + px(2) + (ls.y - vs.y) / 2), hex(kText), v);
+            ImGui::Dummy(ImVec2(0, px(24)));
+        }
     }
     ui::card_end();
     ImGui::SameLine(0, gap);
 
     if (ui::card_begin("##noise", ImVec2(colw, row1), "Noise reduction", "DeepFilterNet cleans the mic when the master is rendered. Your raw mic is never changed.")) {
-        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Reduce background noise");
-        ImGui::SameLine(colw - px(36) - px(38));
-        if (!have_dfn) ImGui::BeginDisabled();
-        if (ui::toggle("##dfn", &proj_.denoise)) changed = true;
-        if (!have_dfn) ImGui::EndDisabled();
-        ImGui::Dummy(ImVec2(0, px(8)));
+        if (ui::setting_toggle("##dfn", "Reduce background noise", nullptr, &proj_.denoise, colw - px(36), have_dfn)) changed = true;
         float a = float(proj_.denoise_atten_db);
         if (ui::slider_row("Strength", &a, 6.f, 40.f, "%.0f dB", colw - px(36), "Maximum noise attenuation. Higher removes more, and can sound processed.")) {
             proj_.denoise_atten_db = a; changed = true;
@@ -71,7 +72,7 @@ void App::page_mix(ImVec2 avail) {
     ImGui::SameLine(0, gap);
 
     // ---- render + result
-    if (ui::card_begin("##render", ImVec2(colw, row2), "Render master", nullptr)) {
+    if (ui::card_begin("##render", ImVec2(colw, row2), "Render master", "Mix, clean up, normalize and export.")) {
         const bool busy = rendering_.load();
         const bool have_take = file_exists(proj_.mic_path());
         if (busy) ImGui::BeginDisabled();
@@ -111,17 +112,20 @@ void App::page_mix(ImVec2 avail) {
             const MasterResult& r = render_result_;
             const bool lufs_ok = r.final_lufs && std::fabs(*r.final_lufs - proj_.target_lufs) <= 0.6;
             const bool tp_ok = r.true_peak_db <= -0.95;
-            char b[64];
-            ImVec2 p = ImGui::GetCursorScreenPos();
-            const float cw = (colw - px(36)) / 3;
-            std::snprintf(b, sizeof b, "%.1f LUFS", r.final_lufs ? *r.final_lufs : 0.0);
-            ImGui::SetCursorScreenPos(p); ui::label_value("Loudness", b, hex(lufs_ok ? kOk : kWarn));
-            std::snprintf(b, sizeof b, "%.1f dBTP", r.true_peak_db);
-            ImGui::SetCursorScreenPos(ImVec2(p.x + cw, p.y)); ui::label_value("True peak", b, hex(tp_ok ? kOk : kWarn));
-            std::snprintf(b, sizeof b, "%+.1f dB", r.gain_db);
-            ImGui::SetCursorScreenPos(ImVec2(p.x + cw * 2, p.y)); ui::label_value("Gain applied", b);
-            ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + px(52)));
+            {
+                const ImVec2 p = ImGui::GetCursorScreenPos();
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                const float bw = colw - px(36), bh = px(62);
+                dl->AddRect(p, ImVec2(p.x + bw, p.y + bh), hex(kLine), px(10));
+                ui::text_at(dl, fonts.body, ImVec2(p.x + px(14), p.y + px(10)), hex(kText), "Master ready");
+                const long secs = long(proj_.mic_duration + 0.5);
+                char line[96];
+                std::snprintf(line, sizeof line, "%.1f LUFS, %.1f dBTP, %ld min %ld s", r.final_lufs ? *r.final_lufs : 0.0, r.true_peak_db, secs / 60, secs % 60);
+                ui::text_at(dl, fonts.mono, ImVec2(p.x + px(14), p.y + px(34)), hex((lufs_ok && tp_ok) ? kText : kWarnText), line);
+                ImGui::Dummy(ImVec2(bw, bh + px(8)));
+            }
             std::string flags;
+            { char g[40]; std::snprintf(g, sizeof g, "Gain %+.1f dB  -  ", r.gain_db); flags += g; }
             if (r.denoised) flags += "Noise reduced  -  ";
             if (r.ducked) flags += "Ducked  -  ";
             if (r.limited) flags += "Limited  -  ";

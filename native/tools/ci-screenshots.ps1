@@ -1,7 +1,8 @@
 # Launches PodStudio on each page with the demo signal, captures the app window, and prints a small JPEG of each as base64
 # between SCREENSHOT-BEGIN/END markers in the log (the CI network can't hand artifacts to every viewer).
 param([string]$Exe, [int[]]$Pages = @(0), [int]$Width = 900, [int]$Quality = 60, [string]$OutDir = "shots", [switch]$NoPrint,
-      [ValidateSet("dark", "light")][string]$Theme = "dark", [ValidateSet("open", "collapsed")][string]$Sidebar = "open")
+      [ValidateSet("dark", "light")][string]$Theme = "dark", [ValidateSet("open", "collapsed")][string]$Sidebar = "open",
+      [ValidateSet("top", "bottom")][string]$Scroll = "top", [ValidateSet("basic", "advanced")][string]$Mic = "basic")
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -15,8 +16,8 @@ public class Win {
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $env:PODSTUDIO_DEMO = "1"
 foreach ($page in $Pages) {
-  $tag = "page$page-$Theme-$Sidebar"
-  $p = Start-Process $Exe -ArgumentList @("--page", "$page", "--theme", $Theme, "--sidebar", $Sidebar) -PassThru
+  $tag = "page$page-$Theme-$Sidebar" + $(if ($Mic -eq "advanced") { "-adv" } else { "" }) + $(if ($Scroll -eq "bottom") { "-end" } else { "" })
+  $p = Start-Process $Exe -ArgumentList @("--page", "$page", "--theme", $Theme, "--sidebar", $Sidebar, "--scroll", $Scroll, "--mic", $Mic) -PassThru
   Start-Sleep -Seconds 8
   if ($p.HasExited) { Write-Host "page ${page}: exited early with code $($p.ExitCode)"; continue }
   try {

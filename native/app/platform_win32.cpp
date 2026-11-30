@@ -47,6 +47,13 @@ std::string quote(const std::string& s) {                 // CommandLineToArgvW 
 
 }  // namespace
 
+bool system_prefers_dark() {
+    DWORD v = 0, sz = sizeof v;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
+                     RRF_RT_REG_DWORD, nullptr, &v, &sz) != ERROR_SUCCESS) return true;
+    return v == 0;
+}
+
 std::string exe_dir() {
     wchar_t b[MAX_PATH * 2];
     DWORD n = GetModuleFileNameW(nullptr, b, DWORD(sizeof b / sizeof b[0]));

@@ -37,6 +37,7 @@ struct Fonts {
     ImFont* semibold = nullptr;   // 15 px
     ImFont* title = nullptr;      // 22 px semibold
     ImFont* mono = nullptr;       // 14 px, tabular digits
+    ImFont* mono_lg = nullptr;    // 20 px, the large meter readout
     ImFont* mono_big = nullptr;   // 46 px
 };
 extern Fonts fonts;

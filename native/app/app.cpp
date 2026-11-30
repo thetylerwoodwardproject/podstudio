@@ -40,6 +40,24 @@ const char* mode_name(const std::string& m) {
     return m == "momentary" ? "Hold" : m == "toggle" ? "Toggle" : m == "loop" ? "Loop" : "One-shot";
 }
 
+// "2026-11-14 18:30:05" -> "Today", "Yesterday" or "Nov 14", then ", 41:08" when the session has a recording.
+std::string friendly_when(const std::string& created, double duration) {
+    int y = 0, mo = 0, d = 0;
+    std::string day = created.substr(0, std::min<size_t>(created.size(), 10));
+    if (std::sscanf(created.c_str(), "%d-%d-%d", &y, &mo, &d) == 3 && mo >= 1 && mo <= 12) {
+        static const char* const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        const std::time_t now = std::time(nullptr);
+        std::tm today = *std::localtime(&now);
+        std::tm then = {}; then.tm_year = y - 1900; then.tm_mon = mo - 1; then.tm_mday = d; then.tm_hour = 12; then.tm_isdst = -1;
+        const int days = int(std::difftime(std::mktime(&today), std::mktime(&then)) / 86400.0 + (today.tm_hour >= 12 ? 0.0 : 0.5));
+        char b[16];
+        if (y == today.tm_year + 1900 && mo - 1 == today.tm_mon && d == today.tm_mday) day = "Today";
+        else if (days == 1) day = "Yesterday";
+        else { std::snprintf(b, sizeof b, "%s %d", months[mo - 1], d); day = b; }
+    }
+    return duration > 0 ? day + ", " + ui::fmt_time(duration) : day;
+}
+
 std::string stamp() {
     std::time_t t = std::time(nullptr);
     char b[48];
@@ -506,6 +524,12 @@ void App::frame(float dt, ImVec2 display) {
     lufs_m_.update(engine_.input_open() || engine_.hotkeys_peak_db() > -89.f ? engine_.master_lufs() : -90.f, dt);
     for (float& f : flash_) f = std::max(0.f, f - dt * 3.5f);
 
+    if (theme_pref_ == 0 && now_ > theme_poll_) {                          // "System": follow the OS setting
+        theme_poll_ = now_ + 2.0;
+        const bool d = platform::system_prefers_dark();
+        if (d != theme::dark) theme::apply(d);
+    }
+
     // global shortcuts
     ImGuiIO& io = ImGui::GetIO();
     if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_R, false)) { engine_.recording() ? stop_record() : start_record(); }
@@ -582,7 +606,7 @@ void App::load_settings() {
         const size_t eq = line.find('=');
         if (eq == std::string::npos) continue;
         const std::string k = line.substr(0, eq), v = line.substr(eq + 1);
-        if (k == "theme") theme::apply(v != "light");
+        if (k == "theme") { theme_pref_ = v == "system" ? 0 : v == "light" ? 1 : 2; theme::apply(theme_pref_ == 0 ? platform::system_prefers_dark() : theme_pref_ == 2); }
         else if (k == "sidebar") sidebar_collapsed_ = (v == "collapsed");
     }
 }
@@ -590,11 +614,11 @@ void App::load_settings() {
 void App::save_settings() {
     std::ofstream out(fs::path(root_) / "settings.txt", std::ios::trunc);
     if (!out) return;                                    // a failed settings write must never get in the way
-    out << "theme=" << (theme::dark ? "dark" : "light") << "\n";
+    out << "theme=" << (theme_pref_ == 0 ? "system" : theme_pref_ == 1 ? "light" : "dark") << "\n";
     out << "sidebar=" << (sidebar_collapsed_ ? "collapsed" : "open") << "\n";
 }
 
-void App::debug_set_theme(bool use_dark) { theme::apply(use_dark); }
+void App::debug_set_theme(bool use_dark) { theme_pref_ = use_dark ? 2 : 1; theme::apply(use_dark); }
 
 // ------------------------------------------------------------------------------------------------ sidebar and top bar
 static const char* const kPageNames[] = {"Session", "Mic", "Mix", "Recordings", "Script", "Publish"};
@@ -740,7 +764,7 @@ void App::sidebar(float w, float h, bool compact) {
             else if (hov) dl->AddRectFilled(rp, ImVec2(rp.x + iw, rp.y + row_h - px(4)), hex(kSidebarActive, 0.6f), px(8));
             const std::string nm = ui::fit_text(cur ? fonts.semibold : fonts.body, si.name, iw - px(24));
             ui::text_at(dl, cur ? fonts.semibold : fonts.body, ImVec2(rp.x + px(12), rp.y + px(4)), hex(cur || hov ? kText : kDim), nm.c_str());
-            ui::text_at(dl, fonts.sm, ImVec2(rp.x + px(12), rp.y + px(22)), hex(kFaint), si.created.substr(0, 16).c_str());
+            ui::text_at(dl, fonts.mono, ImVec2(rp.x + px(12), rp.y + px(22)), hex(kFaint), ui::fit_text(fonts.mono, friendly_when(si.created, si.duration), iw - px(24)).c_str());
             y += row_h;
         }
     }
@@ -752,12 +776,34 @@ void App::topbar(float x0, float w, float h) {
     const float by = (h - px(36)) / 2;
 
     ImGui::SetCursorPos(ImVec2(x0 + px(14), by));
-    if (ui::icon_button("##sbtoggle", 0, sidebar_collapsed_ ? "Show the sidebar" : "Hide the sidebar")) { sidebar_collapsed_ = !sidebar_collapsed_; save_settings(); }
+    if (ui::icon_button("##sbtoggle", sidebar_collapsed_ ? "Show the sidebar" : "Hide the sidebar")) { sidebar_collapsed_ = !sidebar_collapsed_; save_settings(); }
 
-    // right side, built from the edge inwards: theme toggle, update pill, recording badge
-    float rx = x0 + w - px(14) - px(36);
-    ImGui::SetCursorPos(ImVec2(rx, by));
-    if (ui::icon_button("##theme", 1, theme::dark ? "Switch to the light theme" : "Switch to the dark theme")) { theme::apply(!theme::dark); save_settings(); }
+    // right side, built from the edge inwards: theme control (system, light, dark), mic badge, update pill, recording badge
+    float rx = x0 + w - px(14);
+    {
+        const float seg_w = px(34), seg_h = px(32);
+        rx -= seg_w * 3;
+        ImGui::SetCursorPos(ImVec2(rx, (h - seg_h) / 2));
+        static const char* const tips[] = {"Follow the system theme", "Light theme", "Dark theme"};
+        int sel = theme_pref_;
+        if (ui::segmented("##themeseg", 3, &sel, seg_w, seg_h, [](ImDrawList* d, int i, ImVec2 c, ImVec2, ImU32 col) { ui::theme_icon(d, i, c, px(7.5f), col); })) {
+            theme_pref_ = sel;
+            theme::apply(sel == 0 ? platform::system_prefers_dark() : sel == 2);
+            save_settings();
+        }
+        for (int i = 0; i < 3; i++) {                                                       // tooltips for the three icons
+            const ImVec2 a(rx + seg_w * float(i), (h - seg_h) / 2), b2(a.x + seg_w, a.y + seg_h);
+            if (ImGui::IsMouseHoveringRect(a, b2)) ImGui::SetTooltip("%s", tips[i]);
+        }
+    }
+    {
+        const bool ok = engine_.input_open();
+        const char* t = ok ? (demo_ ? "Demo signal" : "PodMic USB") : "No mic";
+        const ImVec2 ts = ui::text_size(fonts.sm, t);
+        const float w2 = ts.x + px(30);
+        rx -= px(10) + w2;
+        ui::badge(ImVec2(rx, (h - px(24)) / 2), t, hex(ok ? kOk : kWarn), hex(ok ? kOkText : kWarnText), hex(ok ? kOkBg : kWarnBg), hex(ok ? kOkLine : kWarnLine), false);
+    }
 
     float left_limit = x0 + px(14) + px(36) + px(12);
     if (update_info_) {

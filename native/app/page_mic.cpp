@@ -75,17 +75,10 @@ void App::page_mic(ImVec2 avail) {
         return it != mic_vals_.end() ? it->second : float(podmic::default_value(block, field));
     };
 
-    // a labelled switch that writes to the mic
+    // a bordered row with a label, a dimmer line and a switch that writes to the mic
     auto toggle_row = [&](const char* label, const char* sub, const char* key, float width, const std::function<void(podmic::Mic&, bool)>& apply) {
-        ImVec2 p = ImGui::GetCursorScreenPos();
-        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(label);
-        if (sub) { ImGui::SameLine(); ui::label_dim(sub); }
-        ImGui::SetCursorScreenPos(ImVec2(p.x + width - px(38), p.y));
         bool v = get_flag(key);
-        if (!ok) ImGui::BeginDisabled();
-        if (ui::toggle(key, &v)) { mic_flags_[key] = v; mic_write("toggle", [&](podmic::Mic& m) { apply(m, v); }); }
-        if (!ok) ImGui::EndDisabled();
-        ImGui::Dummy(ImVec2(0, px(6)));
+        if (ui::setting_toggle(key, label, sub, &v, width, ok)) { mic_flags_[key] = v; mic_write("toggle", [&](podmic::Mic& m) { apply(m, v); }); }
     };
     // switch a processing stage on or off in the mic
     auto set_stage = [&](const char* block, bool v) {
@@ -122,7 +115,7 @@ void App::page_mic(ImVec2 avail) {
 
     // ---- on-board processing: the chain, the mode switch and the mic level
     const bool adv = get_flag("advanced");
-    if (ui::card_begin("##proc", ImVec2(W, px(184)), "On-board processing", "Runs inside the mic, so every app hears it. Settings stay in the mic.")) {
+    if (ui::card_begin("##proc", ImVec2(W, px(160)), "On-board processing", "Runs inside the mic, so every app hears it. Settings stay in the mic.")) {
         const ImVec2 wp = ImGui::GetWindowPos(), top = ImGui::GetCursorScreenPos();
         // switch, mode chips: top right of the card
         ImGui::SetCursorScreenPos(ImVec2(wp.x + ImGui::GetWindowWidth() - px(18) - px(290), wp.y + px(12)));
@@ -159,7 +152,7 @@ void App::page_mic(ImVec2 avail) {
         ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + px(62)));
         ImGui::AlignTextToFramePadding(); ui::label_dim("Mic level");
         ImGui::SameLine(px(92));
-        ui::level_meter(mic_m_, ImGui::GetContentRegionAvail().x, true);
+        ui::level_meter(mic_m_, ImGui::GetContentRegionAvail().x, false);
     }
     ui::card_end();
     ImGui::Dummy(ImVec2(0, px(2)));
@@ -209,7 +202,7 @@ void App::page_mic(ImVec2 avail) {
             const float rx = top.x + inner - rw;
             ImGui::SetCursorScreenPos(ImVec2(rx, top.y + px(4)));
             toggle_row("High-pass filter", "Cuts rumble below 75 Hz", "hpf", rw, [](podmic::Mic& m, bool v) { m.set_hpf(v); });
-            ImGui::SetCursorScreenPos(ImVec2(rx, ImGui::GetCursorScreenPos().y + px(8)));
+            ImGui::SetCursorScreenPos(ImVec2(rx, ImGui::GetCursorScreenPos().y));
             block_header("Big Bottom", kBotColor, "bottom", rw);
             for (const Field& f : kBot) { ImGui::SetCursorScreenPos(ImVec2(rx, ImGui::GetCursorScreenPos().y)); field_row(f, rw, bot_on); ImGui::Dummy(ImVec2(0, px(4))); }
             const float sy = ImGui::GetCursorScreenPos().y + px(6);
@@ -228,8 +221,12 @@ void App::page_mic(ImVec2 avail) {
         for (int i = 0; i < 2; i++) {
             const Stage& s = stages[i];
             if (i) ImGui::SameLine(0, gap);
-            if (ui::card_begin(s.title, ImVec2(colw, px(486)), s.title, s.desc)) {
-                const ImVec2 wp = ImGui::GetWindowPos(), top = ImGui::GetCursorScreenPos();
+            if (ui::card_begin(s.title, ImVec2(colw, px(372)), nullptr, nullptr)) {
+                const ImVec2 wp = ImGui::GetWindowPos(), hd = ImGui::GetCursorScreenPos();
+                ImDrawList* dl2 = ImGui::GetWindowDrawList();
+                dl2->AddCircleFilled(ImVec2(hd.x + px(5), hd.y + px(10)), px(4), hex(accent(s.color)), 16);
+                ui::text_at(dl2, fonts.semibold, ImVec2(hd.x + px(18), hd.y + px(1)), hex(kText), s.title);
+                ui::text_at(dl2, fonts.sm, ImVec2(hd.x, hd.y + px(26)), hex(kDim), s.desc);
                 const std::string ek = std::string(s.block) + "_on";
                 bool on = get_flag(ek.c_str());
                 ImGui::SetCursorScreenPos(ImVec2(wp.x + ImGui::GetWindowWidth() - px(18) - px(38), wp.y + px(14)));
@@ -237,7 +234,7 @@ void App::page_mic(ImVec2 avail) {
                 if (ui::toggle(ek.c_str(), &on)) set_stage(s.block, on);
                 if (!ok) ImGui::EndDisabled();
 
-                const float inner = colw - px(36), cw = std::min(px(200), inner * 0.44f), sw = inner - cw - px(16);
+                const float inner = colw - px(36), cw = std::min(px(200), inner * 0.44f), sx = hd.x + cw + px(16), sw = inner - cw - px(16);
                 std::vector<float> out(61);
                 const bool is_comp = i == 0;
                 for (size_t k = 0; k < out.size(); k++) {
@@ -245,11 +242,20 @@ void App::page_mic(ImVec2 avail) {
                     out[k] = float(is_comp ? curves::comp_out_db(in, get_val("comp", "threshold"), get_val("comp", "ratio"), get_val("comp", "gain"))
                                            : curves::gate_out_db(in, get_val("gate", "threshold"), get_val("gate", "range")));
                 }
-                ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + px(8)));
+                ImGui::SetCursorScreenPos(ImVec2(hd.x, hd.y + px(56)));
                 ui::transfer_curve(ImVec2(cw, px(190)), accent(s.color), out, get_val(s.block, "threshold"));
-                ImGui::SetCursorScreenPos(ImVec2(top.x + cw + px(16), top.y + px(4)));
-                const float sx = top.x + cw + px(16);
-                for (size_t k = 0; k < s.n; k++) { ImGui::SetCursorScreenPos(ImVec2(sx, ImGui::GetCursorScreenPos().y)); field_row(s.f[k], sw, on); }
+                // sliders to the right of the graph: full width, or two side by side (the mockup's grid)
+                const float half = (sw - px(14)) / 2;
+                float y = hd.y + px(56);
+                auto full = [&](size_t k) { ImGui::SetCursorScreenPos(ImVec2(sx, y)); field_row(s.f[k], sw, on); y = ImGui::GetCursorScreenPos().y; };
+                auto pair = [&](size_t k1, size_t k2) {
+                    ImGui::SetCursorScreenPos(ImVec2(sx, y)); field_row(s.f[k1], half, on);
+                    const float y1 = ImGui::GetCursorScreenPos().y;
+                    ImGui::SetCursorScreenPos(ImVec2(sx + half + px(14), y)); field_row(s.f[k2], half, on);
+                    y = y1;
+                };
+                if (is_comp) { full(0); full(1); pair(2, 3); full(4); }          // threshold, ratio, attack | release, make-up
+                else { pair(0, 1); pair(2, 3); pair(4, 5); }                      // threshold | range, attack | hold, release | hysteresis
             }
             ui::card_end();
         }
@@ -300,6 +306,7 @@ void App::page_mic(ImVec2 avail) {
 
     ImGui::Dummy(ImVec2(0, px(10)));
     if (ok) ui::label_dim("Settings are stored in the mic itself, so they stay when you unplug it.");
+    if (debug_scroll_end_) ImGui::SetScrollHereY(1.0f);                // screenshots: show the bottom of the page
     ImGui::EndChild();
 }
 

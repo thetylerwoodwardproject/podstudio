@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <vector>
 
 #include "theme.h"
@@ -248,8 +249,8 @@ bool nav_item(const char* id, int icon, const char* label, bool active, bool col
     return pressed;
 }
 
-// A square, borderless icon button used in the top bar. kind 0 = sidebar toggle, 1 = theme toggle (sun in dark mode, moon in light).
-bool icon_button(const char* id, int kind, const char* tip) {
+// The top bar's sidebar toggle: a window with a left panel.
+bool icon_button(const char* id, const char* tip) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float s = px(36);
     ImVec2 p = ImGui::GetCursorScreenPos();
@@ -259,20 +260,8 @@ bool icon_button(const char* id, int kind, const char* tip) {
     const ImU32 col = hex(hov ? kText : kDim);
     const ImVec2 c(p.x + s / 2, p.y + s / 2);
     const float r = px(8), w = px(1.6f);
-    if (kind == 0) {                                                               // a window with a left panel
-        dl->AddRect(ImVec2(c.x - r - px(1), c.y - r + px(1)), ImVec2(c.x + r + px(1), c.y + r - px(1)), col, px(3), 0, w);
-        dl->AddLine(ImVec2(c.x - r * 0.35f, c.y - r + px(1)), ImVec2(c.x - r * 0.35f, c.y + r - px(1)), col, w);
-    } else if (dark) {                                                             // sun: switch to light
-        dl->AddCircle(c, r * 0.5f, col, 20, w);
-        for (int i = 0; i < 8; i++) {
-            const float a = float(i) * 0.785398f, ca = std::cos(a), sa = std::sin(a);
-            dl->AddLine(ImVec2(c.x + ca * r * 0.8f, c.y + sa * r * 0.8f), ImVec2(c.x + ca * r * 1.1f, c.y + sa * r * 1.1f), col, w);
-        }
-    } else {                                                                       // moon: switch to dark
-        dl->PathArcTo(c, r * 0.95f, 0.9f, 5.4f, 24);
-        dl->PathArcTo(ImVec2(c.x + r * 0.45f, c.y - r * 0.2f), r * 0.75f, 5.0f, 1.1f, 20);
-        dl->PathStroke(col, ImDrawFlags_Closed, w);
-    }
+    dl->AddRect(ImVec2(c.x - r - px(1), c.y - r + px(1)), ImVec2(c.x + r + px(1), c.y + r - px(1)), col, px(3), 0, w);
+    dl->AddLine(ImVec2(c.x - r * 0.35f, c.y - r + px(1)), ImVec2(c.x - r * 0.35f, c.y + r - px(1)), col, w);
     return pressed;
 }
 
@@ -337,17 +326,23 @@ bool pad_button(const char* id, ImVec2 size, const char* key, const char* label,
     dl->AddRectFilled(k0, ImVec2(k0.x + kw, k0.y + kh), empty ? hex(kMuted) : tint(0.22f), px(7));
     text_at(dl, fonts.mono, ImVec2(k0.x + (kw - ks.x) / 2, k0.y + (kh - ks.y) / 2), empty ? hex(kDim) : tint(1.f), key);
     if (empty) {
-        ImVec2 ts = text_size(fonts.body, "Add a sound");
-        text_at(dl, fonts.body, ImVec2(p.x + (size.x - ts.x) / 2, p.y + size.y / 2 - ts.y / 2 + px(8)), hex(kFaint), "Add a sound");
+        const char* t = "+  Add a sound";
+        ImVec2 ts = text_size(fonts.body, t);
+        text_at(dl, fonts.body, ImVec2(p.x + px(12), q.y - px(14) - ts.y), hex(kFaint), t);
         return pressed;
     }
-    ImVec2 ms = text_size(fonts.sm, mode_text);
-    text_at(dl, fonts.sm, ImVec2(q.x - px(12) - ms.x, k0.y + (kh - ms.y) / 2), hex(kDim), mode_text);
-    if (ducks) {
-        const char* d = "duck";
-        ImVec2 ds = text_size(fonts.sm, d);
-        text_at(dl, fonts.sm, ImVec2(q.x - px(12) - ds.x, k0.y + kh + px(4)), hex(kFaint), d);
-    }
+    // top right: the mode as an outlined pill, and "Duck" as a filled one beside it
+    auto pill = [&](float right, const char* t, bool filled) {
+        const ImVec2 ts = text_size(fonts.sm, t);
+        const float pw = ts.x + px(14), ph = px(20), px0 = right - pw, py0 = k0.y + (kh - ph) / 2;
+        if (filled) dl->AddRectFilled(ImVec2(px0, py0), ImVec2(px0 + pw, py0 + ph), hex(kMuted), ph / 2);
+        else dl->AddRect(ImVec2(px0, py0), ImVec2(px0 + pw, py0 + ph), hex(kLine2), ph / 2);
+        text_at(dl, fonts.sm, ImVec2(px0 + px(7), py0 + (ph - ts.y) / 2), hex(filled ? kText : kDim), t);
+        return px0;
+    };
+    float right = q.x - px(12);
+    right = pill(right, mode_text, false);
+    if (ducks) pill(right - px(6), "Duck", true);
     const std::string shown = fit_text(fonts.semibold, label, size.x - px(24));        // "name…" instead of a hard cut
     text_at(dl, fonts.semibold, ImVec2(p.x + px(12), q.y - px(14) - text_size(fonts.semibold, shown.c_str()).y), hex(kText), shown.c_str());
     return pressed;
@@ -440,24 +435,33 @@ bool slider_row(const char* label, float* v, float lo, float hi, const char* fmt
 }
 
 // ------------------------------------------------------------------------------------------------ mic screen: meter and curves
-void level_meter(const MeterState& m, float w, bool show_scale) {
+void level_meter(const MeterState& m, float w, bool show_scale, bool large, float target_db, bool off) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float bh = px(8), read_w = px(132), bar_w = std::max(px(40), w - read_w);
+    const float bh = large ? px(12) : px(8), read_w = large ? px(76) : px(132), bar_w = std::max(px(40), w - read_w);
     ImVec2 p = ImGui::GetCursorScreenPos();
     const ImVec2 q(p.x + bar_w, p.y + bh);
     dl->AddRectFilled(p, q, hex(kMeterOff), bh / 2);
     const float f = db_to_frac(m.level);
     const unsigned col = m.level > -3.f ? kAccent : m.level > -12.f ? kWarn : kOk;
-    if (f > 0.f) dl->AddRectFilled(p, ImVec2(p.x + bar_w * f, q.y), hex(col), bh / 2);
+    if (!off && f > 0.f) dl->AddRectFilled(p, ImVec2(p.x + std::max(bh, bar_w * f), q.y), hex(col), bh / 2);
     const float x12 = p.x + bar_w * db_to_frac(-12.f);
     dl->AddLine(ImVec2(x12, p.y), ImVec2(x12, q.y), hex(kText, 0.25f), 1.f);
-    if (m.peak > -59.f) { const float xp = p.x + bar_w * db_to_frac(m.peak); dl->AddLine(ImVec2(xp, p.y - px(1)), ImVec2(xp, q.y + px(1)), hex(kText), px(2)); }
+    if (!off && m.peak > -59.f) { const float xp = p.x + bar_w * db_to_frac(m.peak); dl->AddLine(ImVec2(xp, p.y - px(1)), ImVec2(xp, q.y + px(1)), hex(kText), px(2)); }
+    if (target_db > -999.f) {                                                          // a marked level, e.g. the -16 LUFS target
+        const float xt = p.x + bar_w * db_to_frac(target_db);
+        dl->AddLine(ImVec2(xt, p.y - px(3)), ImVec2(xt, q.y + px(3)), hex(0x38bdf8), px(2));
+    }
+    ImFont* rf = large ? fonts.mono_lg : fonts.mono;
     char lv[24], pk[24];
-    std::snprintf(lv, sizeof lv, "%.1f", double(std::max(-60.f, m.level)));
-    std::snprintf(pk, sizeof pk, "%.1f", double(std::max(-60.f, m.peak)));
-    ImVec2 ls = text_size(fonts.mono, lv), ps = text_size(fonts.mono, pk);
-    text_at(dl, fonts.mono, ImVec2(p.x + bar_w + px(14), p.y + bh / 2 - ls.y / 2), hex(kText), lv);
-    text_at(dl, fonts.mono, ImVec2(p.x + w - ps.x, p.y + bh / 2 - ps.y / 2), hex(kFaint), pk);
+    if (off) std::snprintf(lv, sizeof lv, "--"); else std::snprintf(lv, sizeof lv, "%.1f", double(std::max(-60.f, m.level)));
+    ImVec2 ls = text_size(rf, lv);
+    const float lx = large ? p.x + w - ls.x : p.x + bar_w + px(14);                  // large: right-aligned; small: just after the bar
+    text_at(dl, rf, ImVec2(lx, p.y + bh / 2 - ls.y / 2), off ? hex(kFaint) : hex(kText), lv);
+    if (!large) {                                                                      // the small meter also prints the held peak
+        std::snprintf(pk, sizeof pk, "%.1f", double(std::max(-60.f, m.peak)));
+        ImVec2 ps = text_size(fonts.mono, pk);
+        text_at(dl, fonts.mono, ImVec2(p.x + w - ps.x, p.y + bh / 2 - ps.y / 2), hex(kFaint), pk);
+    }
     if (show_scale) {
         static const float marks[] = {-60.f, -40.f, -20.f, -12.f, 0.f};
         for (float mk : marks) {
@@ -467,7 +471,103 @@ void level_meter(const MeterState& m, float w, bool show_scale) {
             text_at(dl, fonts.sm, ImVec2(std::max(p.x, x - (mk == 0.f ? 0.f : ts.x / 2)), q.y + px(4)), hex(kFaint), t);
         }
     }
-    ImGui::Dummy(ImVec2(w, bh + (show_scale ? px(22) : px(6))));
+    ImGui::Dummy(ImVec2(w, bh + (show_scale ? px(24) : px(8))));
+}
+
+// A horizontal fader, -60..+12 dB, with a notch at unity. Double-click resets to 0 dB, the wheel nudges it.
+bool hfader(const char* id, float* db, float w) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float h = px(22);
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::InvisibleButton(id, ImVec2(w, h));
+    bool changed = false;
+    const float x0 = p.x + px(8), x1 = p.x + w - px(8);
+    if (ImGui::IsItemActive()) {
+        float v = -60.f + clampf((ImGui::GetIO().MousePos.x - x0) / (x1 - x0), 0.f, 1.f) * 72.f;
+        if (std::fabs(v) < 1.4f) v = 0.f;                                              // detent at unity
+        if (v != *db) { *db = v; changed = true; }
+    }
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0)) { *db = 0.f; changed = true; }
+    if (ImGui::IsItemHovered()) {
+        const float wheel = ImGui::GetIO().MouseWheel;
+        if (wheel != 0) { *db = clampf(*db + wheel, -60.f, 12.f); changed = true; }
+    }
+    const float cy = p.y + h / 2, frac = (clampf(*db, -60.f, 12.f) + 60.f) / 72.f, tx = x0 + (x1 - x0) * frac;
+    dl->AddRectFilled(ImVec2(x0, cy - px(2)), ImVec2(x1, cy + px(2)), hex(kMuted), px(2));
+    dl->AddRectFilled(ImVec2(x0, cy - px(2)), ImVec2(tx, cy + px(2)), hex(kText), px(2));
+    const float xu = x0 + (x1 - x0) * (60.f / 72.f);
+    dl->AddLine(ImVec2(xu, cy - px(8)), ImVec2(xu, cy - px(5)), hex(kFaint), 1.5f);
+    const bool hot = ImGui::IsItemActive() || ImGui::IsItemHovered();
+    dl->AddCircleFilled(ImVec2(tx, cy), hot ? px(8.5f) : px(7.5f), hex(0xffffff), 24);
+    dl->AddCircle(ImVec2(tx, cy), hot ? px(8.5f) : px(7.5f), hex(kText, 0.5f), 24, 1.f);
+    return changed;
+}
+
+// A row of joined buttons where one is selected (LUFS | dBFS, system | light | dark). `draw_item` paints the content of each.
+bool segmented(const char* id, int n, int* sel, float item_w, float h,
+               const std::function<void(ImDrawList*, int, ImVec2, ImVec2, ImU32)>& draw_item) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float total = item_w * float(n);
+    dl->AddRect(p, ImVec2(p.x + total, p.y + h), hex(kLine2), px(8));
+    bool changed = false;
+    ImGui::PushID(id);
+    for (int i = 0; i < n; i++) {
+        ImGui::SetCursorScreenPos(ImVec2(p.x + item_w * float(i), p.y));
+        if (ImGui::InvisibleButton(std::to_string(i).c_str(), ImVec2(item_w, h)) && *sel != i) { *sel = i; changed = true; }
+        const bool hov = ImGui::IsItemHovered(), on = *sel == i;
+        const ImVec2 a(p.x + item_w * float(i) + px(2), p.y + px(2)), b(p.x + item_w * float(i + 1) - px(2), p.y + h - px(2));
+        if (on) dl->AddRectFilled(a, b, hex(kMuted), px(6));
+        else if (hov) dl->AddRectFilled(a, b, hex(kMuted, 0.5f), px(6));
+        draw_item(dl, i, ImVec2((a.x + b.x) / 2, (a.y + b.y) / 2), ImVec2(b.x - a.x, b.y - a.y), hex(on || hov ? kText : kDim));
+    }
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h));
+    ImGui::Dummy(ImVec2(total, 0));
+    return changed;
+}
+
+// A small rounded label with a dot (Ready, PodMic USB). `p` is its top-left, or its top-right when `align_right`. Returns its width.
+float badge(ImVec2 p, const char* text, ImU32 dot, ImU32 fg, ImU32 bg, ImU32 line, bool align_right) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 ts = text_size(fonts.sm, text);
+    const float w = ts.x + px(30), h = px(24);
+    const float x = align_right ? p.x - w : p.x;
+    dl->AddRectFilled(ImVec2(x, p.y), ImVec2(x + w, p.y + h), bg, h / 2);
+    dl->AddRect(ImVec2(x, p.y), ImVec2(x + w, p.y + h), line, h / 2);
+    dl->AddCircleFilled(ImVec2(x + px(12), p.y + h / 2), px(3.5f), dot, 14);
+    text_at(dl, fonts.sm, ImVec2(x + px(22), p.y + (h - ts.y) / 2), fg, text);
+    return w;
+}
+
+// A keyboard key cap ("Ctrl", "R"). `p` is its top-left. Returns its width.
+float kbd(ImVec2 p, const char* text) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 ts = text_size(fonts.sm, text);
+    const float w = ts.x + px(14), h = px(22);
+    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), hex(kMuted), px(5));
+    text_at(dl, fonts.sm, ImVec2(p.x + (w - ts.x) / 2, p.y + (h - ts.y) / 2), hex(kDim), text);
+    return w;
+}
+
+// System (a monitor), light (a sun) and dark (a moon). `r` is about half the glyph's size.
+void theme_icon(ImDrawList* dl, int kind, ImVec2 c, float r, ImU32 col) {
+    const float w = px(1.6f);
+    if (kind == 0) {
+        dl->AddRect(ImVec2(c.x - r * 1.15f, c.y - r * 0.85f), ImVec2(c.x + r * 1.15f, c.y + r * 0.45f), col, px(2), 0, w);
+        dl->AddLine(ImVec2(c.x, c.y + r * 0.45f), ImVec2(c.x, c.y + r * 0.95f), col, w);
+        dl->AddLine(ImVec2(c.x - r * 0.55f, c.y + r * 0.95f), ImVec2(c.x + r * 0.55f, c.y + r * 0.95f), col, w);
+    } else if (kind == 1) {
+        dl->AddCircle(c, r * 0.5f, col, 20, w);
+        for (int i = 0; i < 8; i++) {
+            const float a = float(i) * 0.785398f, ca = std::cos(a), sa = std::sin(a);
+            dl->AddLine(ImVec2(c.x + ca * r * 0.8f, c.y + sa * r * 0.8f), ImVec2(c.x + ca * r * 1.1f, c.y + sa * r * 1.1f), col, w);
+        }
+    } else {
+        dl->PathArcTo(c, r * 0.95f, 0.9f, 5.4f, 24);
+        dl->PathArcTo(ImVec2(c.x + r * 0.45f, c.y - r * 0.2f), r * 0.75f, 5.0f, 1.1f, 20);
+        dl->PathStroke(col, ImDrawFlags_Closed, w);
+    }
 }
 
 namespace {
@@ -542,6 +642,30 @@ void transfer_curve(ImVec2 size, unsigned color, const std::vector<float>& out_d
     for (size_t i = 0; i < n; i++) pts[i] = ImVec2(x(lo + -lo * float(i) / float(n - 1)), y(out_db[i]));
     dl->AddPolyline(pts.data(), int(n), hex(color), ImDrawFlags_None, px(2.2f));
     dl->AddRect(r.a, r.b, hex(kLine2));
+}
+
+// A bordered row: a label, an optional dimmer line under it, and a switch at the right (the mockup's setting row).
+bool setting_toggle(const char* id, const char* label, const char* sub, bool* v, float w, bool enabled) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float h = sub && sub[0] ? px(54) : px(42);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    dl->AddRect(p, ImVec2(p.x + w, p.y + h), hex(kLine), px(10));
+    const ImVec2 ls = text_size(fonts.body, label);
+    if (sub && sub[0]) {
+        const ImVec2 ss = text_size(fonts.sm, sub);
+        text_at(dl, fonts.body, ImVec2(p.x + px(14), p.y + h / 2 - ls.y + px(1)), hex(kText), label);
+        text_at(dl, fonts.sm, ImVec2(p.x + px(14), p.y + h / 2 + px(2)), hex(kDim), fit_text(fonts.sm, sub, w - px(14) - px(70)).c_str());
+        (void)ss;
+    } else {
+        text_at(dl, fonts.body, ImVec2(p.x + px(14), p.y + (h - ls.y) / 2), hex(kText), label);
+    }
+    ImGui::SetCursorScreenPos(ImVec2(p.x + w - px(14) - px(38), p.y + (h - px(22)) / 2));
+    if (!enabled) ImGui::BeginDisabled();
+    const bool pressed = toggle(id, v);
+    if (!enabled) ImGui::EndDisabled();
+    ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h + px(10)));
+    ImGui::Dummy(ImVec2(w, 0));
+    return pressed;
 }
 
 }  // namespace ui

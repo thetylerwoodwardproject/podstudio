@@ -151,6 +151,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     for (int i = 1; i + 1 < __argc; i++) {                // --theme light|dark and --sidebar collapsed|open, also for the screenshots
         if (std::wcscmp(__wargv[i], L"--theme") == 0) app.debug_set_theme(std::wcscmp(__wargv[i + 1], L"light") != 0);
         if (std::wcscmp(__wargv[i], L"--sidebar") == 0) app.debug_set_sidebar(std::wcscmp(__wargv[i + 1], L"collapsed") == 0);
+        if (std::wcscmp(__wargv[i], L"--scroll") == 0 && std::wcscmp(__wargv[i + 1], L"bottom") == 0) app.debug_scroll_bottom();
+        if (std::wcscmp(__wargv[i], L"--mic") == 0 && std::wcscmp(__wargv[i + 1], L"advanced") == 0) app.debug_mic_advanced();
     }
     bool title_dark = true;
     title_bar(theme::dark); title_dark = theme::dark;
