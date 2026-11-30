@@ -45,6 +45,8 @@ add_test(NAME buzz_tests COMMAND buzz_tests ${CMAKE_BINARY_DIR})
 add_executable(update_tests tests/update_tests.cpp)
 target_link_libraries(update_tests PRIVATE pscore)
 add_test(NAME update_tests COMMAND update_tests ${CMAKE_BINARY_DIR})
+add_executable(curve_tests tests/curve_tests.cpp)
+add_test(NAME curve_tests COMMAND curve_tests)
 
 # ---- the app
 option(PODSTUDIO_BUILD_APP "Build the PodStudio application (Windows)" ON)

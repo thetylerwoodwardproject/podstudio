@@ -44,10 +44,19 @@ public:
     // test hooks for screenshots: jump to a page / open a popup
     void debug_set_page(int p) { page_ = Page(p); }
     void debug_select_session(int i);
+    void debug_set_theme(bool use_dark);                 // --theme light|dark (not saved)
+    void debug_scroll_bottom() { debug_scroll_end_ = true; }
+    void debug_mic_advanced() {                          // --mic advanced: the Mic page in Advanced mode with every stage on
+        for (const char* k : {"advanced", "hpf", "comp_on", "gate_on", "exciter_on", "bottom_on", "processing"}) mic_flags_[k] = true;
+    }
+    void debug_set_sidebar(bool collapsed) { sidebar_collapsed_ = collapsed; }   // --sidebar collapsed|open (not saved)
 
 private:
     // ---- sessions
+    std::string switch_blocker() const;                  // why the open session can't be swapped right now, or "" if it can
     void open_session(const std::string& path);
+    void open_and_go(const std::string& path, Page then); // open a session and jump to a page (Mix to re-master, Publish)
+    bool uploaded_to_buzzsprout() const;                 // the open session already has an episode on Buzzsprout
     void new_session(const std::string& name);
     void next_take();                                    // a fresh session with this one's pads and sounds
     void refresh_sessions();
@@ -72,7 +81,11 @@ private:
     void render_async();
     void export_mp3_async();
     // ---- ui
-    void header(ImVec2 display);
+    void sidebar(float w, float h, bool compact);
+    void topbar(float x0, float w, float h);
+    void record_control(ImVec2 pos, float w, float h, bool compact);
+    void load_settings();
+    void save_settings();
     void page_session(ImVec2 avail);
     void page_mic(ImVec2 avail);
     void page_mix(ImVec2 avail);
@@ -110,6 +123,10 @@ public:
     std::string root_;
     Page page_ = kSession;
     bool quit_ = false;
+    bool debug_scroll_end_ = false;                       // --scroll bottom: scroll the Session page to its end (screenshots)
+    int theme_pref_ = 2;                                  // 0 follow the system, 1 light, 2 dark (saved in settings.txt)
+    double theme_poll_ = 0;
+    bool sidebar_collapsed_ = false;                      // saved in settings.txt; narrow windows also fold it
 
     // input
     std::vector<InputInfo> inputs_;
@@ -190,7 +207,7 @@ public:
     char ep_title_[200] = {}, ep_tags_[200] = {};
     std::string ep_desc_;
     int ep_number_ = 0, season_number_ = 0;
-    bool ep_explicit_ = false, ep_loaded_ = false;
+    bool ep_explicit_ = false, ep_loaded_ = false, buzz_confirm_update_ = false;
     std::string ep_loaded_for_;
     std::vector<std::string> chapter_notes_;
 
@@ -212,6 +229,8 @@ public:
 
     // new session popup
     bool open_session_popup_ = false;
+    int confirm_replace_ = 0;                            // Mix: 1 = render, 2 = MP3, waiting on "Replace?" for a session that is already on Buzzsprout
+    bool open_replace_popup_ = false;
     char new_name_[96] = {};
 
     // PodMic on-board controls

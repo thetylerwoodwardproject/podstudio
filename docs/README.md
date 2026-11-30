@@ -5,6 +5,7 @@
 | | |
 |---|---|
 | [ROADMAP.md](ROADMAP.md) | What is happening now, next and later |
+| [plans/](plans/) | Plans for features that aren't built yet (local transcription) |
 | [mockup/](mockup/) | Clickable shadcn/ui mockup of the screens |
 | [images/](images/) | Logos and screenshots used by the README |
 

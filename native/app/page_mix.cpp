@@ -28,23 +28,24 @@ void App::page_mix(ImVec2 avail) {
             proj_.target_lufs = std::round(t); changed = true;
         }
         ImGui::Dummy(ImVec2(0, px(6)));
-        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Mute hotkeys in the master");
-        ImGui::SameLine(colw - px(36) - px(38));
-        if (ui::toggle("##hkmute", &proj_.hotkeys_muted)) { changed = true; engine_.set_hotkeys_muted(proj_.hotkeys_muted); }
-        ImGui::Dummy(ImVec2(0, px(10)));
-        ui::label_dim("True-peak ceiling");
-        ImGui::PushFont(fonts.semibold); ImGui::TextUnformatted("-1.0 dBTP  (4x oversampled)"); ImGui::PopFont();
+        if (ui::setting_toggle("##hkmute", "Mute hotkeys in the master", "Sounds stay live, but are left out of the render.", &proj_.hotkeys_muted, colw - px(36))) {
+            changed = true; engine_.set_hotkeys_muted(proj_.hotkeys_muted);
+        }
+        {
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const char* v = "-1.0 dBTP, 4x oversampled";
+            const ImVec2 vs = ui::text_size(fonts.mono, v), ls = ui::text_size(fonts.body, "True-peak ceiling");
+            ui::text_at(dl, fonts.body, ImVec2(p.x, p.y + px(2)), hex(kDim), "True-peak ceiling");
+            ui::text_at(dl, fonts.mono, ImVec2(p.x + colw - px(36) - vs.x, p.y + px(2) + (ls.y - vs.y) / 2), hex(kText), v);
+            ImGui::Dummy(ImVec2(0, px(24)));
+        }
     }
     ui::card_end();
     ImGui::SameLine(0, gap);
 
     if (ui::card_begin("##noise", ImVec2(colw, row1), "Noise reduction", "DeepFilterNet cleans the mic when the master is rendered. Your raw mic is never changed.")) {
-        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Reduce background noise");
-        ImGui::SameLine(colw - px(36) - px(38));
-        if (!have_dfn) ImGui::BeginDisabled();
-        if (ui::toggle("##dfn", &proj_.denoise)) changed = true;
-        if (!have_dfn) ImGui::EndDisabled();
-        ImGui::Dummy(ImVec2(0, px(8)));
+        if (ui::setting_toggle("##dfn", "Reduce background noise", nullptr, &proj_.denoise, colw - px(36), have_dfn)) changed = true;
         float a = float(proj_.denoise_atten_db);
         if (ui::slider_row("Strength", &a, 6.f, 40.f, "%.0f dB", colw - px(36), "Maximum noise attenuation. Higher removes more, and can sound processed.")) {
             proj_.denoise_atten_db = a; changed = true;
@@ -71,19 +72,25 @@ void App::page_mix(ImVec2 avail) {
     ImGui::SameLine(0, gap);
 
     // ---- render + result
-    if (ui::card_begin("##render", ImVec2(colw, row2), "Render master", nullptr)) {
+    if (ui::card_begin("##render", ImVec2(colw, row2), "Render master", "Mix, clean up, normalize and export.")) {
         const bool busy = rendering_.load();
         const bool have_take = file_exists(proj_.mic_path());
         if (busy) ImGui::BeginDisabled();
         if (!have_take) ImGui::BeginDisabled();
-        if (ui::primary_button(busy ? "Rendering..." : "Render master", px(170), px(40))) render_async();
+        if (ui::primary_button(busy ? "Rendering..." : "Render master", px(170), px(40))) {
+            if (file_exists(proj_.master_path()) && uploaded_to_buzzsprout()) { confirm_replace_ = 1; open_replace_popup_ = true; }
+            else render_async();
+        }
         if (!have_take) ImGui::EndDisabled();
         if (busy) ImGui::EndDisabled();
         ImGui::SameLine();
         const bool have_master = file_exists(proj_.master_path());
         if (have_master) {
             if (mp3_busy_) ImGui::BeginDisabled();
-            if (ImGui::Button(mp3_busy_ ? "Encoding MP3..." : "Export MP3", ImVec2(0, px(40)))) export_mp3_async();
+            if (ImGui::Button(mp3_busy_ ? "Encoding MP3..." : "Export MP3", ImVec2(0, px(40)))) {
+                if (file_exists(proj_.mp3_path()) && uploaded_to_buzzsprout()) { confirm_replace_ = 2; open_replace_popup_ = true; }
+                else export_mp3_async();
+            }
             if (mp3_busy_) ImGui::EndDisabled();
             ImGui::SameLine();
             if (ImGui::Button("Show files", ImVec2(0, px(40)))) platform::reveal(proj_.audio_dir());
@@ -105,22 +112,25 @@ void App::page_mix(ImVec2 avail) {
             const MasterResult& r = render_result_;
             const bool lufs_ok = r.final_lufs && std::fabs(*r.final_lufs - proj_.target_lufs) <= 0.6;
             const bool tp_ok = r.true_peak_db <= -0.95;
-            char b[64];
-            ImVec2 p = ImGui::GetCursorScreenPos();
-            const float cw = (colw - px(36)) / 3;
-            std::snprintf(b, sizeof b, "%.1f LUFS", r.final_lufs ? *r.final_lufs : 0.0);
-            ImGui::SetCursorScreenPos(p); ui::label_value("Loudness", b, hex(lufs_ok ? kOk : kWarn));
-            std::snprintf(b, sizeof b, "%.1f dBTP", r.true_peak_db);
-            ImGui::SetCursorScreenPos(ImVec2(p.x + cw, p.y)); ui::label_value("True peak", b, hex(tp_ok ? kOk : kWarn));
-            std::snprintf(b, sizeof b, "%+.1f dB", r.gain_db);
-            ImGui::SetCursorScreenPos(ImVec2(p.x + cw * 2, p.y)); ui::label_value("Gain applied", b);
-            ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + px(52)));
+            {
+                const ImVec2 p = ImGui::GetCursorScreenPos();
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                const float bw = colw - px(36), bh = px(62);
+                dl->AddRect(p, ImVec2(p.x + bw, p.y + bh), hex(kLine), px(10));
+                ui::text_at(dl, fonts.body, ImVec2(p.x + px(14), p.y + px(10)), hex(kText), "Master ready");
+                const long secs = long(proj_.mic_duration + 0.5);
+                char line[96];
+                std::snprintf(line, sizeof line, "%.1f LUFS, %.1f dBTP, %ld min %ld s", r.final_lufs ? *r.final_lufs : 0.0, r.true_peak_db, secs / 60, secs % 60);
+                ui::text_at(dl, fonts.mono, ImVec2(p.x + px(14), p.y + px(34)), hex((lufs_ok && tp_ok) ? kText : kWarnText), line);
+                ImGui::Dummy(ImVec2(bw, bh + px(8)));
+            }
             std::string flags;
+            { char g[40]; std::snprintf(g, sizeof g, "Gain %+.1f dB  -  ", r.gain_db); flags += g; }
             if (r.denoised) flags += "Noise reduced  -  ";
             if (r.ducked) flags += "Ducked  -  ";
             if (r.limited) flags += "Limited  -  ";
             flags += (lufs_ok && tp_ok) ? "Meets the podcast standard" : "Outside the podcast standard";
-            ImGui::PushStyleColor(ImGuiCol_Text, hexv((lufs_ok && tp_ok) ? 0x86efac : 0xfcd34d));
+            ImGui::PushStyleColor(ImGuiCol_Text, hexv((lufs_ok && tp_ok) ? kOkText : kWarnText));
             ui::label_dim(flags.c_str());
             ImGui::PopStyleColor();
             for (auto& n : r.notes) ui::label_dim(n.c_str());
@@ -133,6 +143,30 @@ void App::page_mix(ImVec2 avail) {
         }
     }
     ui::card_end();
+
+    // A session that is already on Buzzsprout keeps its episode there; re-mastering only changes the files here. Ask first, so a
+    // re-master of an old recording is never a surprise.
+    if (open_replace_popup_) { ImGui::OpenPopup("Replace the files?"); open_replace_popup_ = false; }
+    ImGui::SetNextWindowSize(ImVec2(px(480), 0));
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.4f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(24), px(22)));
+    if (ImGui::BeginPopupModal("Replace the files?", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::PushFont(fonts.title); ImGui::TextUnformatted(confirm_replace_ == 2 ? "Replace the MP3?" : "Replace the master?"); ImGui::PopFont();
+        ImGui::Dummy(ImVec2(0, px(4)));
+        ImGui::PushTextWrapPos(px(430));
+        ImGui::TextWrapped("This session is already on Buzzsprout. %s Your original recording is never changed, and nothing on Buzzsprout changes until you upload again on the Publish tab.",
+                           confirm_replace_ == 2 ? "This replaces episode.mp3 on this computer." : "This replaces master.wav on this computer, so the MP3 will be out of date until you export it again.");
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0, px(10)));
+        if (ui::primary_button("Replace", px(120), px(38))) {
+            if (confirm_replace_ == 2) export_mp3_async(); else render_async();
+            confirm_replace_ = 0; ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(px(100), px(38)))) { confirm_replace_ = 0; ImGui::CloseCurrentPopup(); }
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
 
     if (changed) settings_dirty_ = true;
 }
