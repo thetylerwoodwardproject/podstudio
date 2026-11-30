@@ -15,6 +15,7 @@ public class Win {
 "@
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $env:PODSTUDIO_DEMO = "1"
+$env:PODSTUDIO_UI_SCALE = "0.85"   # the window has a 1140 px minimum, so draw at 85% to fit the runner's 1024 px screen
 foreach ($page in $Pages) {
   $tag = "page$page-$Theme-$Sidebar" + $(if ($Mic -eq "advanced") { "-adv" } else { "" }) + $(if ($Scroll -eq "bottom") { "-end" } else { "" })
   $p = Start-Process $Exe -ArgumentList @("--page", "$page", "--theme", $Theme, "--sidebar", $Sidebar, "--scroll", $Scroll, "--mic", $Mic) -PassThru

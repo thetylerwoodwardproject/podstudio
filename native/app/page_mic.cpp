@@ -149,10 +149,12 @@ void App::page_mic(ImVec2 avail) {
             if (room >= ui::text_size(fonts.body, hint).x) { ImGui::SameLine(0, px(14)); ImGui::AlignTextToFramePadding(); ui::label_dim(hint); }
         }
 
-        ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + px(62)));
-        ImGui::AlignTextToFramePadding(); ui::label_dim("Mic level");
-        ImGui::SameLine(px(92));
-        ui::level_meter(mic_m_, ImGui::GetContentRegionAvail().x, false);
+        {                                                         // "Mic level" and the bar, on one line
+            const float ly = top.y + px(58);
+            ui::text_at(ImGui::GetWindowDrawList(), fonts.body, ImVec2(top.x, ly), hex(kDim), "Mic level");
+            ImGui::SetCursorScreenPos(ImVec2(top.x + px(92), ly + px(5)));
+            ui::level_meter(mic_m_, wp.x + ImGui::GetWindowWidth() - px(18) - (top.x + px(92)), false);
+        }
     }
     ui::card_end();
     ImGui::Dummy(ImVec2(0, px(2)));
@@ -218,10 +220,14 @@ void App::page_mic(ImVec2 avail) {
         struct Stage { const char* title; const char* desc; const char* block; const Field* f; size_t n; unsigned color; };
         const Stage stages[] = {{"Compressor", "Evens out loud and quiet speech.", "comp", kComp, 5, kCompColor},
                                 {"Noise gate", "Quietens the room between phrases.", "gate", kGate, 6, kGateColor}};
+        // Two sliders side by side only fit in a wide window (about 150 px each); otherwise they stack, and the cards grow to match.
+        const float s_inner = colw - px(36), s_cw = std::min(px(200), s_inner * 0.44f), s_sw = s_inner - s_cw - px(16);
+        const bool two_col = (s_sw - px(14)) / 2 >= px(150);
+        const float card_h = px(118) + px(62) * float(two_col ? 4 : 6);
         for (int i = 0; i < 2; i++) {
             const Stage& s = stages[i];
             if (i) ImGui::SameLine(0, gap);
-            if (ui::card_begin(s.title, ImVec2(colw, px(372)), nullptr, nullptr)) {
+            if (ui::card_begin(s.title, ImVec2(colw, card_h), nullptr, nullptr)) {
                 const ImVec2 wp = ImGui::GetWindowPos(), hd = ImGui::GetCursorScreenPos();
                 ImDrawList* dl2 = ImGui::GetWindowDrawList();
                 dl2->AddCircleFilled(ImVec2(hd.x + px(5), hd.y + px(10)), px(4), hex(accent(s.color)), 16);
@@ -254,7 +260,8 @@ void App::page_mic(ImVec2 avail) {
                     ImGui::SetCursorScreenPos(ImVec2(sx + half + px(14), y)); field_row(s.f[k2], half, on);
                     y = y1;
                 };
-                if (is_comp) { full(0); full(1); pair(2, 3); full(4); }          // threshold, ratio, attack | release, make-up
+                if (!two_col) { for (size_t k = 0; k < s.n; k++) full(k); }
+                else if (is_comp) { full(0); full(1); pair(2, 3); full(4); }     // threshold, ratio, attack | release, make-up
                 else { pair(0, 1); pair(2, 3); pair(4, 5); }                      // threshold | range, attack | hold, release | hysteresis
             }
             ui::card_end();
@@ -275,7 +282,10 @@ void App::page_mic(ImVec2 avail) {
                 gain_next_ = now_ + 3.0;
             }
         } else {
-            ImGui::TextUnformatted("Input gain"); ui::label_dim("Not available: the mic isn't connected, or Windows doesn't expose a gain control for it.");
+            ImGui::TextUnformatted("Input gain");
+            ImGui::PushStyleColor(ImGuiCol_Text, hexv(kDim)); ImGui::PushTextWrapPos(0);
+            ImGui::TextUnformatted("Not available: the mic isn't connected, or Windows doesn't expose a gain control for it.");
+            ImGui::PopTextWrapPos(); ImGui::PopStyleColor();
             ImGui::Dummy(ImVec2(0, px(10)));
         }
         ImGui::Dummy(ImVec2(0, px(8)));

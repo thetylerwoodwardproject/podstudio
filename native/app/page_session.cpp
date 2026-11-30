@@ -69,24 +69,27 @@ void App::page_session(ImVec2 avail) {
     const ImVec2 view_pos = ImGui::GetWindowPos();
     const float W = avail.x - px(14);                                  // leave room for the scrollbar
     const float right_w = std::max(px(290), std::min(px(360), W * 0.34f)), left_w = W - right_w - gap;
-    const float top_h = px(404);
+    const float top_h = px(446);
     const bool rec = engine_.recording();
     const bool busy = rendering_.load();
 
-    // ---- console: a meter, a fader and Mute per channel, then the master's loudness
+    // ---- console: a meter, a fader and Mute per channel, then the master's loudness.
+    // Positions are worked out from `start` (just under the card header) rather than from ImGui's flow, which adds 10 px after
+    // every item and would push the master past the bottom of the card.
     if (ui::card_begin("##console", ImVec2(left_w, top_h), "Console", "Levels in dBFS: green below -12, amber to -3, red above. Double-click a fader to reset it to unity.")) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float cw = left_w - px(36);
-        ImGui::Dummy(ImVec2(0, px(2)));
+        const ImVec2 start = ImGui::GetCursorScreenPos();
         float mic = float(proj_.mic_db), hk = float(proj_.hotkeys_db);
 
-        auto channel = [&](const char* name, unsigned color, const ui::MeterState& m, float* fader, bool muted, bool mute_enabled, bool scale) -> bool {
-            const ImVec2 p = ImGui::GetCursorScreenPos();
+        // one channel at `y` below `start`. Height: title 26, meter 12 + (scale 26 or 10), fader row 30.
+        auto channel = [&](float y, const char* name, unsigned color, const ui::MeterState& m, float* fader, bool muted, bool mute_enabled, bool scale) -> bool {
+            const ImVec2 p(start.x, start.y + px(y));
             dl->AddCircleFilled(ImVec2(p.x + px(5), p.y + px(11)), px(4), hex(color), 16);
             ui::text_at(dl, fonts.semibold, ImVec2(p.x + px(18), p.y + px(2)), hex(kText), name);
-            ImGui::Dummy(ImVec2(cw, px(26)));
+            ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + px(26)));
             ui::level_meter(m, cw, scale, true, -1000.f, muted);
-            const ImVec2 r = ImGui::GetCursorScreenPos();
+            const ImVec2 r(p.x, p.y + px(26) + px(12) + (scale ? px(26) : px(10)));
             const float lab_w = px(52), val_w = px(76), btn_w = px(84), g = px(8), row_h = px(30);
             const ImVec2 ls = ui::text_size(fonts.body, "Fader");
             ui::text_at(dl, fonts.body, ImVec2(r.x, r.y + (row_h - ls.y) / 2), hex(kDim), "Fader");
@@ -109,51 +112,48 @@ void App::page_session(ImVec2 avail) {
             const ImVec2 bs = ui::text_size(fonts.semibold, bl);
             ui::text_at(dl, fonts.semibold, ImVec2(b0.x + (btn_w - bs.x) / 2, b0.y + (row_h - bs.y) / 2),
                         muted ? hex(0xffffff) : mute_enabled ? hex(kText) : hex(kFaint), bl);
-            ImGui::SetCursorScreenPos(ImVec2(r.x, r.y + row_h + px(10)));
-            ImGui::Dummy(ImVec2(cw, 0));
             return hit;
         };
 
         const auto mit = mic_flags_.find("mute");
         const bool mic_muted = mit != mic_flags_.end() && mit->second;
-        if (channel("Mic", accent(0x4fd8eb), mic_m_, &mic, mic_muted, mic_state_.load() == 2, true)) {
+        if (channel(0, "Mic", accent(0x4fd8eb), mic_m_, &mic, mic_muted, mic_state_.load() == 2, true)) {              // 94 tall
             const bool v = !mic_muted; mic_flags_["mute"] = v;
             mic_write("toggle", [v](podmic::Mic& m) { m.set_mute(v); });
         }
-        if (channel("Hotkeys", accent(0xb48bff), hk_m_, &hk, proj_.hotkeys_muted, true, false)) {
+        if (channel(112, "Hotkeys", accent(0xb48bff), hk_m_, &hk, proj_.hotkeys_muted, true, false)) {                // 78 tall
             proj_.hotkeys_muted = !proj_.hotkeys_muted; engine_.set_hotkeys_muted(proj_.hotkeys_muted); settings_dirty_ = true;
         }
         if (mic != float(proj_.mic_db)) { proj_.mic_db = mic; engine_.set_mic_fader_db(mic); settings_dirty_ = true; }
         if (hk != float(proj_.hotkeys_db)) { proj_.hotkeys_db = hk; engine_.set_hotkeys_fader_db(hk); settings_dirty_ = true; }
 
         // master: a real loudness meter. LUFS is momentary and K-weighted, dBFS is the peak.
-        const ImVec2 sp = ImGui::GetCursorScreenPos();
-        dl->AddLine(ImVec2(sp.x, sp.y), ImVec2(sp.x + cw, sp.y), hex(kLine));
-        ImGui::SetCursorScreenPos(ImVec2(sp.x, sp.y + px(14)));
+        dl->AddLine(ImVec2(start.x, start.y + px(200)), ImVec2(start.x + cw, start.y + px(200)), hex(kLine));
         const bool lufs = master_mode_ == 0;
         const ui::MeterState& mm = lufs ? lufs_m_ : master_m_;
-        const ImVec2 mp = ImGui::GetCursorScreenPos();
+        const ImVec2 mp(start.x, start.y + px(214));
         dl->AddCircleFilled(ImVec2(mp.x + px(5), mp.y + px(11)), px(4), hex(kText), 16);
         ui::text_at(dl, fonts.semibold, ImVec2(mp.x + px(18), mp.y + px(2)), hex(kText), "Master");
         const char* unit = lufs ? "LUFS" : "dBFS";
         ui::text_at(dl, fonts.mono, ImVec2(mp.x + cw - ui::text_size(fonts.mono, unit).x, mp.y + px(3)), hex(kDim), unit);
-        ImGui::Dummy(ImVec2(cw, px(26)));
+        ImGui::SetCursorScreenPos(ImVec2(mp.x, mp.y + px(26)));
         ui::level_meter(mm, cw, false, true, lufs ? float(proj_.target_lufs) : -1000.f, mm.level <= (lufs ? -70.f : -89.f));
         char cap[96];
         if (lufs) std::snprintf(cap, sizeof cap, "Momentary loudness. The blue mark is the %.0f LUFS target.", proj_.target_lufs);
         else std::snprintf(cap, sizeof cap, "Peak level of the master.");
-        ui::text_at(dl, fonts.sm, ImGui::GetCursorScreenPos(), hex(kDim), ui::fit_text(fonts.sm, cap, cw).c_str());
+        ui::text_at(dl, fonts.sm, ImVec2(mp.x, mp.y + px(26) + px(12) + px(10)), hex(kDim), ui::fit_text(fonts.sm, cap, cw).c_str());
 
-        // LUFS | dBFS, bottom right of the card
-        const ImVec2 wp = ImGui::GetWindowPos();
+        // LUFS | dBFS, right-aligned under the master
         const float seg_w = px(64), seg_h = px(32);
-        ImGui::SetCursorScreenPos(ImVec2(wp.x + ImGui::GetWindowWidth() - px(18) - seg_w * 2, wp.y + top_h - px(16) - seg_h));
+        ImGui::SetCursorScreenPos(ImVec2(start.x + cw - seg_w * 2, start.y + px(292)));
         int mode = master_mode_;
         if (ui::segmented("##mastermode", 2, &mode, seg_w, seg_h, [](ImDrawList* d, int i, ImVec2 c, ImVec2, ImU32 col) {
                 const char* t = i == 0 ? "LUFS" : "dBFS";
                 const ImVec2 ts = ui::text_size(fonts.semibold, t);
                 ui::text_at(d, fonts.semibold, ImVec2(c.x - ts.x / 2, c.y - ts.y / 2), col, t);
             })) master_mode_ = mode;
+        ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + px(326)));
+        ImGui::Dummy(ImVec2(1, 1));                                    // closes the card's extent after the absolute layout
     }
     ui::card_end();
     ImGui::SameLine(0, gap);
@@ -207,7 +207,7 @@ void App::page_session(ImVec2 avail) {
 
     // ---- hotkeys
     ImGui::Dummy(ImVec2(0, px(2)));
-    const float pad_h = px(84), pads_card_h = px(52) + pad_h * 2 + px(12) + px(36);
+    const float pad_h = px(84), pads_card_h = px(100) + pad_h * 2 + px(12) + px(20);
     if (ui::card_begin("##pads", ImVec2(W, pads_card_h), "Hotkeys", "Press a pad's key or click it. Right-click a pad to edit it.")) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const ImVec2 wp = ImGui::GetWindowPos();

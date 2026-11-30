@@ -27,7 +27,7 @@ ID3D11DeviceContext* g_ctx = nullptr;
 IDXGISwapChain* g_swap = nullptr;
 ID3D11RenderTargetView* g_rtv = nullptr;
 UINT g_resize_w = 0, g_resize_h = 0;
-float g_scale = 1.0f, g_new_scale = 1.0f;
+float g_scale = 1.0f, g_new_scale = 1.0f, g_scale_override = 0.f;   // the override (PODSTUDIO_UI_SCALE) is for CI screenshots on a small screen
 bool g_scale_changed = false, g_occluded = false;
 
 void create_rtv() {
@@ -74,7 +74,7 @@ LRESULT WINAPI wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_GETMINMAXINFO: {
             auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-            const float s = ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd);
+            const float s = g_scale_override > 0.f ? g_scale_override : ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd);
             mm->ptMinTrackSize.x = LONG(1140 * s); mm->ptMinTrackSize.y = LONG(620 * s);
             return 0;
         }
@@ -113,6 +113,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     POINT origin{0, 0};
     HMONITOR mon = MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
     g_scale = ImGui_ImplWin32_GetDpiScaleForMonitor(mon);
+    if (const wchar_t* ov = _wgetenv(L"PODSTUDIO_UI_SCALE")) {          // CI: draw smaller so a 1140 px window fits a 1024 px screen
+        const float f = float(_wtof(ov));
+        if (f >= 0.5f && f <= 2.0f) { g_scale = f; g_scale_override = f; }
+    }
     g_new_scale = g_scale;
     // Open at 1240x800 (at 100% scaling), but never larger than 92% of the usable screen, and centred.
     RECT work{0, 0, 1920, 1080};

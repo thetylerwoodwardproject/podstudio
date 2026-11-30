@@ -1,12 +1,12 @@
 # Local transcription with Whisper
 
-Status: planned. Nothing here is built yet. Priority is up to you, it sits under "Later" in the [roadmap](../ROADMAP.md) for now.
+Status: planned. Nothing here is built yet. It sits under "Later" in the [roadmap](../ROADMAP.md), so move it up when you want it started.
 
 ## What it does
 
 PodStudio can write a transcript of an episode while it masters it. It runs on your computer, so the audio never leaves it. It is off by default. Nothing is downloaded and nothing runs until you turn it on.
 
-When it's on, you get the transcript as `.txt`, `.srt` and `.vtt`, and you can fix mistakes in it inside PodStudio before you export.
+When it's on, you get the transcript as `.txt`, `.srt` and `.vtt`, you can fix mistakes in it inside PodStudio, and you can send it to your podcast host with the episode.
 
 ## Engine
 
@@ -14,22 +14,34 @@ When it's on, you get the transcript as `.txt`, `.srt` and `.vtt`, and you can f
 
 - Pulled in with CMake `FetchContent` at a pinned tag, like the other dependencies.
 - CPU first. GPU speed-ups (Metal on the Mac) come along with the platform ports, and aren't needed for a first version.
-- The engine wrapper lives in the app. Everything that doesn't need Whisper itself (transcript data, the text, SRT and VTT writers, the model list) lives in `native/core/` so it's tested on every platform, like `curves.h`.
+- The engine wrapper lives in the app. Everything that doesn't need Whisper itself (transcript data, the text, SRT and VTT writers, the model list, the recommendation) lives in `native/core/` so it's tested on every platform, like `curves.h`.
 
 ## Models
 
-The user picks one, from **small** up to **turbo**. That is small, medium, large and turbo (large-v3-turbo). Please confirm that's the range you mean.
+The user picks the model, with help from what their computer has. All six sizes are offered.
 
-- Shown with their download sizes before anything downloads, plus a plain note on speed and memory (small is quick on any recent computer, the bigger ones are slower and want more RAM).
-- Downloaded on demand from the whisper.cpp model repository, to a `models` folder in the app's data directory. The download shows progress, is written as a `.part` file and renamed when it finishes, and is checked against a SHA-256 (`core/sha256.h` already exists) before it is used.
-- Models can be deleted again from settings to get the space back.
+| Size | Parameters | English-only | Multilingual | Required VRAM | Relative speed |
+| --- | --- | --- | --- | --- | --- |
+| tiny | 39 M | tiny.en | tiny | ~1 GB | ~10x |
+| base | 74 M | base.en | base | ~1 GB | ~7x |
+| small | 244 M | small.en | small | ~2 GB | ~4x |
+| medium | 769 M | medium.en | medium | ~5 GB | ~2x |
+| large | 1550 M | n/a | large | ~10 GB | 1x |
+| turbo | 809 M | n/a | turbo | ~6 GB | ~8x |
+
+(VRAM and speed are the figures from OpenAI's Whisper README.)
+
+- **Picking by system.** The picker reads the computer's memory (and the graphics card's, once GPU support exists) and marks which sizes it can run comfortably, which are a stretch, and which to avoid, with one marked as recommended. It never hides a size, so the user can still choose a heavy one. The first version runs on the CPU, so the real limit there is system RAM and patience. whisper.cpp publishes its own memory figures per model, and the recommendation should use those, so they get filled in from its docs before this is built.
+- **English-only or multilingual.** Where an English-only model exists (tiny, base, small, medium) the user can choose it. It is a little more accurate for English at the same size. Large and turbo are multilingual only, so they are greyed out when English-only is chosen.
+- **Smaller downloads.** Each model is also offered in whisper.cpp's quantized form, which is a smaller download and uses less memory for a small loss in accuracy. The picker shows both sizes and says which is which.
+- Sizes are shown before anything downloads. The download shows progress, is written as a `.part` file and renamed when it finishes, and is checked against a SHA-256 (`core/sha256.h` already exists) before it is used. Models are stored in a `models` folder in the app's data directory and can be deleted from settings.
 - Language is auto-detected by default, with a picker to force one.
 
 ## When it runs
 
-During mastering. After the master renders, a background job transcribes the voice track and shows progress in the Render card. It can be cancelled, and it never blocks the render, the MP3 export or the upload.
+During mastering. After the master renders, a background job transcribes the **voice track only** and shows progress in the Render card. It can be cancelled, and it never blocks the render, the MP3 export or the upload.
 
-- It transcribes the cleaned mic track when noise reduction is on, otherwise the raw mic. The music and sound pads stay out of it, and the times still line up with the master because everything is on the same timeline.
+- The voice track is the cleaned mic when noise reduction is on, otherwise the raw mic. Hotkey sounds and music are left out, so they can't confuse the transcript. The times still line up with the master because everything is on the same timeline.
 - Old recordings can be transcribed too, from the Recordings page (open the session, then transcribe), using the same code path.
 
 ## Transcript data
@@ -49,20 +61,27 @@ A transcript editor inside the app, in the Recordings page's player so it can us
 - Find and replace across the whole transcript, for names the model keeps getting wrong.
 - Edits are saved as you go. Transcribing again asks first, because it replaces the edits.
 
+## Publishing the transcript
+
+In scope. The Publish page sends the transcript along with the episode.
+
+- Buzzsprout first, since that is what the app already uploads to. Which formats and endpoint it accepts gets checked against Buzzsprout's API docs before this is built, and the right one (SRT or VTT) is sent.
+- The other hosts on the roadmap (rss.com, transistor.fm) get the same step when they are added.
+- Updating an already-published episode sends the edited transcript too, and goes through the same "update the public episode?" confirmation as the audio.
+
 ## Steps
 
-1. Core, with tests. Transcript data, the txt/srt/vtt writers, a reader for `transcript.json`, the model list and the checksum check. Tests cover timestamp formatting, round trips and escaping.
-2. Settings. The on/off switch, the model picker, the download with progress, delete, language.
+1. Core, with tests. Transcript data, the txt/srt/vtt writers, a reader for `transcript.json`, the model list with the recommendation rules and the checksum check. Tests cover timestamp formatting, round trips, escaping and which model is recommended for a given amount of memory.
+2. Settings. The on/off switch, the model picker (size, English-only, smaller download), the download with progress, delete, language.
 3. Engine. Link whisper.cpp, run it on a background thread, report progress, allow cancel.
 4. Hook it into the render. Start the job after the master, show it in the Render card.
 5. Editor in the Recordings page, then the export buttons.
-6. Licenses. Add whisper.cpp and the Whisper model license to `NOTICE` and the installer's licenses folder.
+6. Publishing. Send the transcript with the Buzzsprout upload.
+7. Licenses. Add whisper.cpp and the Whisper model license to `NOTICE` and the installer's licenses folder.
 
 CI runs the engine on a short clip with the tiny model, to keep the download small. The bigger models are tested by hand.
 
-## Questions to settle
+## Still open
 
-- The model range above (small, medium, large, turbo). Is large wanted, or only small, medium and turbo?
-- Transcribe the voice track (the plan above) or the full master with music?
-- Should the quantized models (smaller downloads, a little less accurate) be offered, or only the full ones?
-- Is publishing the transcript to a podcast host in scope for this, or later?
+- Whether turbo should be the recommended default on machines that can run it, since it is about as fast as base here but much closer to large in accuracy.
+- Whether the app should offer to transcribe automatically for every episode once it's on, or ask each time.

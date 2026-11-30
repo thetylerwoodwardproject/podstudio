@@ -35,7 +35,7 @@ Bring the native app to Debian and Ubuntu (and relatives such as Mint and Pop!_O
 
 ### Transcription
 
-Local transcription with Whisper, off by default. Turn it on, pick a model from small up to turbo, and PodStudio downloads it and transcribes each episode while it masters it. The transcript comes out as txt, srt and vtt, and you can edit it inside the app. It uses the C++ port, [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing leaves your computer except the model download. See the [plan](plans/transcription.md).
+Local transcription with Whisper, off by default. Turn it on and pick a model that fits your computer, from tiny up to turbo (English-only or multilingual, full size or a smaller quantized download). PodStudio downloads it and transcribes the voice track while it masters each episode. The transcript comes out as txt, srt and vtt, you can edit it inside the app, and it can be sent to Buzzsprout with the episode. It uses the C++ port, [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing leaves your computer except the model download. See the [plan](plans/transcription.md).
 
 ### Script and prompter
 
