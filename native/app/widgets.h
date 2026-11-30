@@ -47,6 +47,15 @@ void text_at(ImDrawList* dl, ImFont* f, ImVec2 p, ImU32 col, const char* t);
 // Slider with a label above, a value readout on the right, and the app's look. Returns true on change.
 bool slider_row(const char* label, float* v, float lo, float hi, const char* fmt, float w, const char* hint = nullptr);
 
+// A horizontal level bar on a -60..0 dBFS scale: green, amber from -12, red from -3, a tick at -12, a peak mark, and the level and
+// peak as numbers on the right. `show_scale` adds the dB labels underneath.
+void level_meter(const MeterState& m, float w, bool show_scale = false);
+// The mic's tone shape, drawn from `gains_db` (samples spread evenly over 20 Hz to 20 kHz on a log axis, +-12 dB). Pass 0 for a
+// marker frequency to leave it out. A sketch made from the settings, not a measurement.
+void tone_curve(ImVec2 size, const std::vector<float>& gains_db, float bottom_hz, float exciter_hz);
+// An input/output graph (-60..0 dB both ways) for the compressor or the gate. `out_db` is sampled evenly from -60 to 0 dB in.
+void transfer_curve(ImVec2 size, unsigned color, const std::vector<float>& out_db, float threshold_db);
+
 float db_to_frac(float db);                              // -60..0 -> 0..1 for the meter scale
 std::string fmt_time(double s, bool tenths = false);
 

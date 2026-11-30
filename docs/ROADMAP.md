@@ -1,6 +1,6 @@
 # Roadmap
 
-**Platforms:** Windows, macOS and Linux · **Language:** C++ · **Status:** Windows is released; the sidebar and light theme are in, the advanced mic screen and old recordings are next, then macOS and Linux
+**Platforms:** Windows, macOS and Linux · **Language:** C++ · **Status:** Windows is released; the sidebar, light theme and advanced mic screen are in, old recordings are next, then macOS and Linux
 
 Screens for the redesign are in [mockup/](mockup/).
 
@@ -8,9 +8,8 @@ Screens for the redesign are in [mockup/](mockup/).
 
 ### Sidebar redesign
 
-Rebuild the interface to match the approved shadcn/ui mockup ([mockup](mockup/)). This comes first, so macOS and Linux are built on the new interface. It's shipping in three pull requests, in this order. The sidebar and light theme are done (see Done below). Still to come:
+Rebuild the interface to match the approved shadcn/ui mockup ([mockup](mockup/)). This comes first, so macOS and Linux are built on the new interface. It's shipping in three pull requests, in this order. The sidebar, light theme and advanced mic screen are done (see Done below). Still to come:
 
-- **Advanced mic screen:** every setting the PodMic has, laid out as stages that switch on and off (high-pass, noise gate, compressor, Aural Exciter, Big Bottom). A tone curve drawn from the high-pass, Big Bottom and Exciter settings, and input/output curves for the compressor and gate. The mic doesn't report how much it is compressing or gating, so there are no reduction meters.
 - **Old recordings:** open an earlier session, re-master it, and publish it to Buzzsprout.
 
 ## Next
@@ -45,6 +44,7 @@ Bring the native app to Debian and Ubuntu (and relatives such as Mint and Pop!_O
 
 ## Done
 
+- Advanced mic screen: the five processing stages as a chain you click on and off, a tone curve from the high-pass, Big Bottom and Exciter settings, input/output curves for the compressor and gate, and a level meter. The curves are sketches from the settings, and there are no reduction meters because the mic doesn't report them.
 - Sidebar and light theme: the six pages moved from header tabs into a collapsible left sidebar (Record button, recent sessions, mic status, About). The top bar has the breadcrumb, a recording badge and a light/dark toggle. The sidebar folds to icons on narrow windows, and the theme and sidebar choices are remembered.
 - Windows app: record, hotkey sounds with ducking, noise reduction, a −16 LUFS master with MP3 export, chapters, Buzzsprout upload, and control of the mic's on-board processing. See [Releases](https://github.com/thetylerwoodwardproject/podstudio/releases).
 - Clickable shadcn/ui mockup of the redesign, including the advanced mic screen: [mockup/](mockup/).
