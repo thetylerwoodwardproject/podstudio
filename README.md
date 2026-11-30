@@ -36,8 +36,6 @@ Record, add hotkey sounds, clean up the noise, export a podcast master, and send
 
 Windows today. Download the `setup.exe` and run it, or take the portable zip if you'd rather not install anything. If Windows warns that it's unsigned, choose *More info*, then *Run anyway*. macOS and Linux come after the redesign (see the [roadmap](#roadmap)).
 
-<img src="docs/images/screenshot.png" width="640" alt="The released Windows app"><br><sub>The released app, with the older interface.</sub>
-
 ## Try the dev build
 
 Every push to `dev` builds a Windows installer and a portable zip.
