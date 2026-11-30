@@ -1,12 +1,12 @@
 # Roadmap
 
-**Platforms:** Windows, macOS and Linux · **Language:** C++ · **Status:** Windows is released; the interface redesign is on `dev` for testing; macOS is next, then Linux
+**Platforms:** Windows, macOS and Linux · **Language:** C++ · **Status:** Windows is released; the interface redesign is on `main`, waiting for a release; macOS is being built, then Linux
 
 Screens for the redesign are in [mockup/](mockup/).
 
 ## Now
 
-The interface redesign is built and on the `dev` branch, waiting on testing on Windows. After that it goes to `main` and out in a release, and macOS is next.
+The interface redesign is built and on `main`, waiting on a release. The macOS port is the active work, in steps on its own branch (`macos`).
 
 ## Next
 
