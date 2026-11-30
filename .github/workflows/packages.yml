@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         run: |
           cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
-          cmake --build native/build --config Release --target PodStudio core_tests buzz_tests update_tests curve_tests windows_tests engine_tests --parallel
+          cmake --build native/build --config Release --target PodStudio core_tests buzz_tests update_tests curve_tests podmic_tests windows_tests engine_tests --parallel
       - name: Core tests (the C++ must match the Python implementation)
         shell: bash
         run: |
@@ -38,6 +38,7 @@ jobs:
           native/build/Release/buzz_tests.exe native/build
           native/build/Release/update_tests.exe native/build
           native/build/Release/curve_tests.exe
+          native/build/Release/podmic_tests.exe
           native/build/Release/engine_tests.exe native/build
           native/build/Release/windows_tests.exe native/build
       - name: DeepFilterNet (optional noise reduction)
@@ -107,3 +108,22 @@ jobs:
           path: |
             dist/PodStudio-*-x64-*
             shots/*.png
+
+  native-macos:
+    # The Mac port, in steps (see docs/plans/macos.md). So far this proves the platform-neutral core and the audio engine run on Apple silicon.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python for the reference data
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet numpy scipy soundfile
+      - name: Configure and build
+        run: |
+          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build native/build --parallel "$(sysctl -n hw.ncpu)"
+      - name: Tests
+        run: |
+          .venv/bin/python native/tests/make_reference.py native/build/reference > /dev/null
+          cd native/build
+          ctest --output-on-failure
