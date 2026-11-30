@@ -76,14 +76,20 @@ void App::page_mix(ImVec2 avail) {
         const bool have_take = file_exists(proj_.mic_path());
         if (busy) ImGui::BeginDisabled();
         if (!have_take) ImGui::BeginDisabled();
-        if (ui::primary_button(busy ? "Rendering..." : "Render master", px(170), px(40))) render_async();
+        if (ui::primary_button(busy ? "Rendering..." : "Render master", px(170), px(40))) {
+            if (file_exists(proj_.master_path()) && uploaded_to_buzzsprout()) { confirm_replace_ = 1; open_replace_popup_ = true; }
+            else render_async();
+        }
         if (!have_take) ImGui::EndDisabled();
         if (busy) ImGui::EndDisabled();
         ImGui::SameLine();
         const bool have_master = file_exists(proj_.master_path());
         if (have_master) {
             if (mp3_busy_) ImGui::BeginDisabled();
-            if (ImGui::Button(mp3_busy_ ? "Encoding MP3..." : "Export MP3", ImVec2(0, px(40)))) export_mp3_async();
+            if (ImGui::Button(mp3_busy_ ? "Encoding MP3..." : "Export MP3", ImVec2(0, px(40)))) {
+                if (file_exists(proj_.mp3_path()) && uploaded_to_buzzsprout()) { confirm_replace_ = 2; open_replace_popup_ = true; }
+                else export_mp3_async();
+            }
             if (mp3_busy_) ImGui::EndDisabled();
             ImGui::SameLine();
             if (ImGui::Button("Show files", ImVec2(0, px(40)))) platform::reveal(proj_.audio_dir());
@@ -133,6 +139,30 @@ void App::page_mix(ImVec2 avail) {
         }
     }
     ui::card_end();
+
+    // A session that is already on Buzzsprout keeps its episode there; re-mastering only changes the files here. Ask first, so a
+    // re-master of an old recording is never a surprise.
+    if (open_replace_popup_) { ImGui::OpenPopup("Replace the files?"); open_replace_popup_ = false; }
+    ImGui::SetNextWindowSize(ImVec2(px(480), 0));
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.4f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(24), px(22)));
+    if (ImGui::BeginPopupModal("Replace the files?", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::PushFont(fonts.title); ImGui::TextUnformatted(confirm_replace_ == 2 ? "Replace the MP3?" : "Replace the master?"); ImGui::PopFont();
+        ImGui::Dummy(ImVec2(0, px(4)));
+        ImGui::PushTextWrapPos(px(430));
+        ImGui::TextWrapped("This session is already on Buzzsprout. %s Your original recording is never changed, and nothing on Buzzsprout changes until you upload again on the Publish tab.",
+                           confirm_replace_ == 2 ? "This replaces episode.mp3 on this computer." : "This replaces master.wav on this computer, so the MP3 will be out of date until you export it again.");
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0, px(10)));
+        if (ui::primary_button("Replace", px(120), px(38))) {
+            if (confirm_replace_ == 2) export_mp3_async(); else render_async();
+            confirm_replace_ = 0; ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(px(100), px(38)))) { confirm_replace_ = 0; ImGui::CloseCurrentPopup(); }
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
 
     if (changed) settings_dirty_ = true;
 }

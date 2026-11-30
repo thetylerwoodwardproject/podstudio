@@ -1,16 +1,12 @@
 # Roadmap
 
-**Platforms:** Windows, macOS and Linux · **Language:** C++ · **Status:** Windows is released; the sidebar, light theme and advanced mic screen are in, old recordings are next, then macOS and Linux
+**Platforms:** Windows, macOS and Linux · **Language:** C++ · **Status:** Windows is released and the interface redesign is in; macOS is next, then Linux
 
 Screens for the redesign are in [mockup/](mockup/).
 
 ## Now
 
-### Sidebar redesign
-
-Rebuild the interface to match the approved shadcn/ui mockup ([mockup](mockup/)). This comes first, so macOS and Linux are built on the new interface. It's shipping in three pull requests, in this order. The sidebar, light theme and advanced mic screen are done (see Done below). Still to come:
-
-- **Old recordings:** open an earlier session, re-master it, and publish it to Buzzsprout.
+The interface redesign is finished, so macOS is the next piece of work.
 
 ## Next
 
@@ -44,6 +40,7 @@ Bring the native app to Debian and Ubuntu (and relatives such as Mint and Pop!_O
 
 ## Done
 
+- Old recordings: open an earlier session from the Recordings page or the sidebar, re-master it on the Mix tab and publish it on the Publish tab. A session can't be swapped while a render, MP3 export or upload is running. Replacing the master or MP3 of a session that's already on Buzzsprout asks first, and so does updating an episode that's already public. Updating a public episode keeps it public.
 - Advanced mic screen: the five processing stages as a chain you click on and off, a tone curve from the high-pass, Big Bottom and Exciter settings, input/output curves for the compressor and gate, and a level meter. The curves are sketches from the settings, and there are no reduction meters because the mic doesn't report them.
 - Sidebar and light theme: the six pages moved from header tabs into a collapsible left sidebar (Record button, recent sessions, mic status, About). The top bar has the breadcrumb, a recording badge and a light/dark toggle. The sidebar folds to icons on narrow windows, and the theme and sidebar choices are remembered.
 - Windows app: record, hotkey sounds with ducking, noise reduction, a −16 LUFS master with MP3 export, chapters, Buzzsprout upload, and control of the mic's on-board processing. See [Releases](https://github.com/thetylerwoodwardproject/podstudio/releases).

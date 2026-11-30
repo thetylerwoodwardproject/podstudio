@@ -49,7 +49,10 @@ public:
 
 private:
     // ---- sessions
+    std::string switch_blocker() const;                  // why the open session can't be swapped right now, or "" if it can
     void open_session(const std::string& path);
+    void open_and_go(const std::string& path, Page then); // open a session and jump to a page (Mix to re-master, Publish)
+    bool uploaded_to_buzzsprout() const;                 // the open session already has an episode on Buzzsprout
     void new_session(const std::string& name);
     void next_take();                                    // a fresh session with this one's pads and sounds
     void refresh_sessions();
@@ -197,7 +200,7 @@ public:
     char ep_title_[200] = {}, ep_tags_[200] = {};
     std::string ep_desc_;
     int ep_number_ = 0, season_number_ = 0;
-    bool ep_explicit_ = false, ep_loaded_ = false;
+    bool ep_explicit_ = false, ep_loaded_ = false, buzz_confirm_update_ = false;
     std::string ep_loaded_for_;
     std::vector<std::string> chapter_notes_;
 
@@ -219,6 +222,8 @@ public:
 
     // new session popup
     bool open_session_popup_ = false;
+    int confirm_replace_ = 0;                            // Mix: 1 = render, 2 = MP3, waiting on "Replace?" for a session that is already on Buzzsprout
+    bool open_replace_popup_ = false;
     char new_name_[96] = {};
 
     // PodMic on-board controls

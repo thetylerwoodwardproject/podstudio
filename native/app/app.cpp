@@ -107,8 +107,22 @@ void App::refresh_sessions() {
     }
 }
 
+// Render, MP3 and upload jobs finish by writing into the open session, so it can't be swapped while one is running.
+std::string App::switch_blocker() const {
+    if (engine_.recording()) return "Finish your recording first.";
+    if (rendering_) return "Wait for the render to finish.";
+    if (mp3_busy_) return "Wait for the MP3 to finish encoding.";
+    if (buzz_busy_) return "Wait for the Buzzsprout upload to finish.";
+    return "";
+}
+
+void App::open_and_go(const std::string& path, Page then) {
+    open_session(path);
+    if (have_proj_ && fs::path(proj_.root) == fs::path(path)) page_ = then;
+}
+
 void App::open_session(const std::string& path) {
-    if (engine_.recording()) { toast("Finish your recording first."); return; }
+    if (const std::string why = switch_blocker(); !why.empty()) { toast(why); return; }
     Project p; std::string e;
     if (!Project::load(path, p, e)) { toast(e); return; }
     if (have_proj_) script_save();
@@ -122,7 +136,7 @@ void App::open_session(const std::string& path) {
 }
 
 void App::new_session(const std::string& name) {
-    if (engine_.recording()) { toast("Finish your recording first."); return; }
+    if (const std::string why = switch_blocker(); !why.empty()) { toast(why); return; }
     if (have_proj_) script_save();
     proj_ = Project::create(name, root_); have_proj_ = true;
     engine_.stop_all(); open_events_.clear();
@@ -702,10 +716,11 @@ void App::sidebar(float w, float h, bool compact) {
         ui::text_at(dl, fonts.sm, ImVec2(pad + px(8), y + px(4)), hex(kFaint), "Sessions");
         ImGui::SetCursorPos(ImVec2(w - pad - px(26), y));
         ImVec2 pp = ImGui::GetCursorScreenPos();
-        if (ImGui::InvisibleButton("##newsess", ImVec2(px(26), px(26))) && !engine_.recording()) new_session("Session " + stamp());
+        const std::string blocked = switch_blocker();
+        if (ImGui::InvisibleButton("##newsess", ImVec2(px(26), px(26)))) new_session("Session " + stamp());
         if (ImGui::IsItemHovered()) {
             dl->AddRectFilled(pp, ImVec2(pp.x + px(26), pp.y + px(26)), hex(kSidebarActive, 0.7f), px(7));
-            ImGui::SetTooltip("%s", engine_.recording() ? "Finish your recording first" : "New session");
+            ImGui::SetTooltip("%s", blocked.empty() ? "New session" : blocked.c_str());
         }
         const ImVec2 pc(pp.x + px(13), pp.y + px(13));
         dl->AddLine(ImVec2(pc.x - px(5), pc.y), ImVec2(pc.x + px(5), pc.y), hex(kDim), px(1.6f));
@@ -720,6 +735,7 @@ void App::sidebar(float w, float h, bool compact) {
             char id[24]; std::snprintf(id, sizeof id, "##recent%zu", i);
             if (ImGui::InvisibleButton(id, ImVec2(iw, row_h - px(4))) && !cur) open_session(si.path);
             const bool hov = ImGui::IsItemHovered();
+            if (hov && !cur && !blocked.empty()) ImGui::SetTooltip("%s", blocked.c_str());
             if (cur) dl->AddRectFilled(rp, ImVec2(rp.x + iw, rp.y + row_h - px(4)), hex(kSidebarActive), px(8));
             else if (hov) dl->AddRectFilled(rp, ImVec2(rp.x + iw, rp.y + row_h - px(4)), hex(kSidebarActive, 0.6f), px(8));
             const std::string nm = ui::fit_text(cur ? fonts.semibold : fonts.body, si.name, iw - px(24));
