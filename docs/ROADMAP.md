@@ -1,18 +1,12 @@
 # Roadmap
 
-**Platforms:** Windows, macOS and Linux · **Language:** C++ · **Status:** Windows is released; the sidebar redesign is next, then macOS and Linux
+**Platforms:** Windows, macOS and Linux · **Language:** C++ · **Status:** Windows is released and the interface redesign is in; macOS is next, then Linux
 
 Screens for the redesign are in [mockup/](mockup/).
 
 ## Now
 
-### Sidebar redesign
-
-Rebuild the interface to match the approved shadcn/ui mockup ([mockup](mockup/)). This comes first, so macOS and Linux are built on the new interface. It covers three things:
-
-- **Sidebar:** move the header tabs into a left sidebar (logo, Record button, sections, recent sessions, mic status).
-- **Advanced mic screen:** every setting the PodMic has, laid out as stages that switch on and off (high-pass, noise gate, compressor, Aural Exciter, Big Bottom). A tone curve drawn from the high-pass, Big Bottom and Exciter settings, and input/output curves for the compressor and gate. The mic doesn't report how much it is compressing or gating, so there are no reduction meters.
-- **Old recordings:** open an earlier session, re-master it, and publish it to Buzzsprout.
+The interface redesign is finished, so macOS is the next piece of work.
 
 ## Next
 
@@ -37,7 +31,11 @@ Bring the native app to Debian and Ubuntu (and relatives such as Mint and Pop!_O
 ### Recording and publishing
 
 - **Re-take tone:** add a 1 kHz tone to the recording as a marker for a re-take, so it's easy to find when editing.
-- **More podcast hosts:** publish to rss.com and transistor.fm as well as Buzzsprout.
+- **More podcast hosts:** publish to rss.com and transistor.fm as well as Buzzsprout. Once transcription is in, each new host gets the same "this host already has a transcript" warning and the choice to replace it or keep it.
+
+### Transcription
+
+Local transcription with Whisper, off by default. Turn it on and pick a model that fits your computer, from tiny up to turbo (English-only or multilingual, full size or a smaller quantized download). PodStudio downloads it and transcribes the voice track while it masters each episode. The transcript comes out as txt, srt and vtt, you can edit it inside the app, and it can be sent to your podcast host with the episode. If the host already has a transcript (Buzzsprout makes its own), PodStudio warns you and lets you choose whether to replace it. It uses the C++ port, [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing leaves your computer except the model download. See the [plan](plans/transcription.md).
 
 ### Script and prompter
 
@@ -46,5 +44,8 @@ Bring the native app to Debian and Ubuntu (and relatives such as Mint and Pop!_O
 
 ## Done
 
+- Old recordings: open an earlier session from the Recordings page or the sidebar, re-master it on the Mix tab and publish it on the Publish tab. A session can't be swapped while a render, MP3 export or upload is running. Replacing the master or MP3 of a session that's already on Buzzsprout asks first, and so does updating an episode that's already public. Updating a public episode keeps it public.
+- Advanced mic screen: the five processing stages as a chain you click on and off, a tone curve from the high-pass, Big Bottom and Exciter settings, input/output curves for the compressor and gate, and a level meter. The curves are sketches from the settings, and there are no reduction meters because the mic doesn't report them.
+- Sidebar and light theme: the six pages moved from header tabs into a collapsible left sidebar (Record button, recent sessions, mic status, About). The top bar has the breadcrumb, a recording badge and a light/dark toggle. The sidebar folds to icons on narrow windows, and the theme and sidebar choices are remembered.
 - Windows app: record, hotkey sounds with ducking, noise reduction, a −16 LUFS master with MP3 export, chapters, Buzzsprout upload, and control of the mic's on-board processing. See [Releases](https://github.com/thetylerwoodwardproject/podstudio/releases).
 - Clickable shadcn/ui mockup of the redesign, including the advanced mic screen: [mockup/](mockup/).

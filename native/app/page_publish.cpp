@@ -81,6 +81,12 @@ void App::buzz_connect(const std::string& token, bool remember) {
     });
 }
 
+bool App::uploaded_to_buzzsprout() const {
+    if (!have_proj_) return false;
+    const json b = json::parse(proj_.buzz_json, nullptr, false);
+    return b.is_object() && b.value("episode_id", 0LL) != 0;
+}
+
 void App::buzz_upload() {
     if (buzz_podcasts_.empty() || !have_proj_) return;
     episode_save();
@@ -101,11 +107,12 @@ void App::buzz_upload() {
 
         long long eid = bz.value("episode_id", 0LL);
         if (bz.value("podcast_id", 0LL) != pid) eid = 0;                       // a different podcast: start a new draft there
-        say(eid ? "Updating your draft..." : "Creating a private draft...");
+        const bool keep_public = eid && bz.value("public", false);             // updating a live episode must not turn it back into a draft
+        say(eid ? (keep_public ? "Updating the episode..." : "Updating your draft...") : "Creating a private draft...");
         if (eid) { fields["title"] = title; c.update_episode(pid, eid, fields); }
         else eid = c.create_episode(pid, title, fields).value("id", 0LL);
         if (!eid) throw buzz::Error("Buzzsprout didn't return an episode id.");
-        bz["podcast_id"] = pid; bz["episode_id"] = eid; bz["public"] = false;
+        bz["podcast_id"] = pid; bz["episode_id"] = eid; bz["public"] = keep_public;
 
         if (!snap.art.empty() && file_exists(snap.root + "/" + snap.art)) {
             std::error_code ec;
@@ -127,7 +134,7 @@ void App::buzz_upload() {
         say("Setting chapters...");
         c.put_chapters(pid, eid, chs);
         std::lock_guard<std::mutex> l(buzz_mu_);
-        buzz_status_ = "Draft ready. It is private: nothing is public until you press Publish.";
+        buzz_status_ = keep_public ? "Episode updated. It is still public." : "Draft ready. It is private: nothing is public until you press Publish.";
         buzz_after_ = [this, bz, notes] { proj_.buzz_json = bz.dump(); chapter_notes_ = notes; save(); };
     });
 }
@@ -235,7 +242,7 @@ void App::page_publish(ImVec2 avail) {
             ImGui::Dummy(ImVec2(0, px(6)));
             if (ImGui::Button("Disconnect", ImVec2(px(120), px(34)))) { credstore::clear(); buzz_token_.clear(); buzz_connected_ = false; buzz_podcasts_.clear(); buzz_status_.clear(); }
         }
-        if (!error.empty() && !buzz_connected_) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(0xfca5a5)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
+        if (!error.empty() && !buzz_connected_) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kErrText)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
     }
     ui::card_end();
     ImGui::Dummy(ImVec2(0, px(2)));
@@ -264,7 +271,7 @@ void App::page_publish(ImVec2 avail) {
                 ui::label_dim(b);
                 if (w != h) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kWarn)); ui::label_dim("It isn't square. Podcast apps crop to a square."); ImGui::PopStyleColor(); }
                 else if (w < 1400 || w > 3000) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kWarn)); ui::label_dim("Apps want 1400 to 3000 px."); ImGui::PopStyleColor(); }
-                else { ImGui::PushStyleColor(ImGuiCol_Text, hexv(0x86efac)); ui::label_dim("Good size."); ImGui::PopStyleColor(); }
+                else { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kOkText)); ui::label_dim("Good size."); ImGui::PopStyleColor(); }
             } else ui::label_dim("Couldn't read the image size.");
         } else ui::label_dim("Optional. Uploaded only when it changes.");
     }
@@ -273,10 +280,10 @@ void App::page_publish(ImVec2 avail) {
 
     // ---- upload
     ImGui::Dummy(ImVec2(0, px(6)));
-    if (ui::card_begin("##upload", ImVec2(W, px(190)), "Upload", "Uploads the MP3 as a private draft. Nothing goes public until you press Publish.")) {
+    if (ui::card_begin("##upload", ImVec2(W, px(190)), "Upload", "Uploads the MP3 as a private draft. Nothing goes public until you press Publish. A live episode is updated in place.")) {
         const bool ready = buzz_connected_ && !buzz_podcasts_.empty() && have_mp3 && !busy;
         if (!ready) ImGui::BeginDisabled();
-        if (ui::primary_button(eid ? "Update draft" : "Upload draft", px(170), px(40))) buzz_upload();
+        if (ui::primary_button(eid ? (is_public ? "Update episode" : "Update draft") : "Upload draft", px(170), px(40))) { if (eid && is_public) buzz_confirm_update_ = true; else buzz_upload(); }
         if (!ready) ImGui::EndDisabled();
         if (eid) {
             ImGui::SameLine();
@@ -286,7 +293,7 @@ void App::page_publish(ImVec2 avail) {
                 if (busy) ImGui::BeginDisabled();
                 if (ui::danger_button("Publish...", px(130), px(40))) buzz_confirm_publish_ = true;
                 if (busy) ImGui::EndDisabled();
-            } else { ImGui::AlignTextToFramePadding(); ImGui::PushStyleColor(ImGuiCol_Text, hexv(0x86efac)); ui::label_dim("Public"); ImGui::PopStyleColor(); }
+            } else { ImGui::AlignTextToFramePadding(); ImGui::PushStyleColor(ImGuiCol_Text, hexv(kOkText)); ui::label_dim("Public"); ImGui::PopStyleColor(); }
         }
         ImGui::Dummy(ImVec2(0, px(6)));
         if (!have_mp3) ui::label_dim("Export an MP3 on the Mix tab first.");
@@ -301,13 +308,32 @@ void App::page_publish(ImVec2 avail) {
             else { float x = std::fmod(t * 0.7f, 1.4f) - 0.2f; dl->AddRectFilled(ImVec2(p.x + w * std::max(0.f, x), p.y + px(4)), ImVec2(p.x + w * std::min(1.f, x + 0.25f), p.y + px(9)), hex(kText), px(2)); }
             ImGui::Dummy(ImVec2(0, px(14)));
         } else {
-            if (!error.empty() && buzz_connected_) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(0xfca5a5)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
+            if (!error.empty() && buzz_connected_) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kErrText)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
             else if (!status.empty() && status != "Connected.") ui::label_dim(status.c_str());
             for (auto& n : chapter_notes_) ui::label_dim(n.c_str());
         }
     }
     ui::card_end();
     ImGui::EndChild();
+
+    // changing a live episode is confirmed too: listeners get the new audio
+    if (buzz_confirm_update_) { ImGui::OpenPopup("Update the public episode?"); buzz_confirm_update_ = false; }
+    ImGui::SetNextWindowSize(ImVec2(px(460), 0));
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.4f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(24), px(22)));
+    if (ImGui::BeginPopupModal("Update the public episode?", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::PushFont(fonts.title); ImGui::TextUnformatted("Update the public episode?"); ImGui::PopFont();
+        ImGui::Dummy(ImVec2(0, px(4)));
+        ImGui::PushTextWrapPos(px(410));
+        ImGui::TextWrapped("\"%s\" is already public on Buzzsprout. This replaces its audio and details with what you have here, and listeners will get the new version.", ep_title_);
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0, px(10)));
+        if (ui::danger_button("Update episode", px(150), px(38))) { buzz_upload(); ImGui::CloseCurrentPopup(); }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(px(100), px(38)))) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
 
     // publishing is a separate, confirmed step
     if (buzz_confirm_publish_) { ImGui::OpenPopup("Publish this episode?"); buzz_confirm_publish_ = false; }

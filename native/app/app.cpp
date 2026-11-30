@@ -40,6 +40,24 @@ const char* mode_name(const std::string& m) {
     return m == "momentary" ? "Hold" : m == "toggle" ? "Toggle" : m == "loop" ? "Loop" : "One-shot";
 }
 
+// "2026-11-14 18:30:05" -> "Today", "Yesterday" or "Nov 14", then ", 41:08" when the session has a recording.
+std::string friendly_when(const std::string& created, double duration) {
+    int y = 0, mo = 0, d = 0;
+    std::string day = created.substr(0, std::min<size_t>(created.size(), 10));
+    if (std::sscanf(created.c_str(), "%d-%d-%d", &y, &mo, &d) == 3 && mo >= 1 && mo <= 12) {
+        static const char* const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        const std::time_t now = std::time(nullptr);
+        std::tm today = *std::localtime(&now);
+        std::tm then = {}; then.tm_year = y - 1900; then.tm_mon = mo - 1; then.tm_mday = d; then.tm_hour = 12; then.tm_isdst = -1;
+        const int days = int(std::difftime(std::mktime(&today), std::mktime(&then)) / 86400.0 + (today.tm_hour >= 12 ? 0.0 : 0.5));
+        char b[16];
+        if (y == today.tm_year + 1900 && mo - 1 == today.tm_mon && d == today.tm_mday) day = "Today";
+        else if (days == 1) day = "Yesterday";
+        else { std::snprintf(b, sizeof b, "%s %d", months[mo - 1], d); day = b; }
+    }
+    return duration > 0 ? day + ", " + ui::fmt_time(duration) : day;
+}
+
 std::string stamp() {
     std::time_t t = std::time(nullptr);
     char b[48];
@@ -72,6 +90,7 @@ void App::init() {
     demo_ = std::getenv("PODSTUDIO_DEMO") != nullptr;
     root_ = default_root();
     make_dirs(root_);
+    load_settings();
     refresh_sessions();
     for (auto& si : sessions_) if (si.needs_recovery && recover_path_.empty()) { recover_path_ = si.path; recover_name_ = si.name; open_recover_popup_ = true; }
     if (!sessions_.empty()) open_session(sessions_.front().path);
@@ -106,8 +125,22 @@ void App::refresh_sessions() {
     }
 }
 
+// Render, MP3 and upload jobs finish by writing into the open session, so it can't be swapped while one is running.
+std::string App::switch_blocker() const {
+    if (engine_.recording()) return "Finish your recording first.";
+    if (rendering_) return "Wait for the render to finish.";
+    if (mp3_busy_) return "Wait for the MP3 to finish encoding.";
+    if (buzz_busy_) return "Wait for the Buzzsprout upload to finish.";
+    return "";
+}
+
+void App::open_and_go(const std::string& path, Page then) {
+    open_session(path);
+    if (have_proj_ && fs::path(proj_.root) == fs::path(path)) page_ = then;
+}
+
 void App::open_session(const std::string& path) {
-    if (engine_.recording()) { toast("Finish your recording first."); return; }
+    if (const std::string why = switch_blocker(); !why.empty()) { toast(why); return; }
     Project p; std::string e;
     if (!Project::load(path, p, e)) { toast(e); return; }
     if (have_proj_) script_save();
@@ -121,7 +154,7 @@ void App::open_session(const std::string& path) {
 }
 
 void App::new_session(const std::string& name) {
-    if (engine_.recording()) { toast("Finish your recording first."); return; }
+    if (const std::string why = switch_blocker(); !why.empty()) { toast(why); return; }
     if (have_proj_) script_save();
     proj_ = Project::create(name, root_); have_proj_ = true;
     engine_.stop_all(); open_events_.clear();
@@ -442,7 +475,7 @@ void App::draw_toast(ImVec2 d) {
     ImVec2 p((d.x - w) / 2, d.y - h - px(28));
     const float fade = float(std::min(1.0, (toast_until_ - now_) * 3.0));
     dl->AddRectFilled(ImVec2(p.x + 0, p.y + px(3)), ImVec2(p.x + w, p.y + h + px(3)), hex(0, 0.35f * fade), px(12));
-    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), hex(0x18181b, fade), px(12));
+    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), hex(kRaised, fade), px(12));
     dl->AddRect(p, ImVec2(p.x + w, p.y + h), hex(kLine2, fade), px(12));
     ui::text_at(dl, fonts.body, ImVec2(p.x + px(18), p.y + (h - ts.y) / 2), hex(kText, fade), toast_msg_.c_str());
 }
@@ -491,6 +524,12 @@ void App::frame(float dt, ImVec2 display) {
     lufs_m_.update(engine_.input_open() || engine_.hotkeys_peak_db() > -89.f ? engine_.master_lufs() : -90.f, dt);
     for (float& f : flash_) f = std::max(0.f, f - dt * 3.5f);
 
+    if (theme_pref_ == 0 && now_ > theme_poll_) {                          // "System": follow the OS setting
+        theme_poll_ = now_ + 2.0;
+        const bool d = platform::system_prefers_dark();
+        if (d != theme::dark) theme::apply(d);
+    }
+
     // global shortcuts
     ImGuiIO& io = ImGui::GetIO();
     if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_R, false)) { engine_.recording() ? stop_record() : start_record(); }
@@ -513,23 +552,26 @@ void App::frame(float dt, ImVec2 display) {
     ImGui::SetNextWindowSize(display);
     ImGui::Begin("##main", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    header(display);
-    float top = px(68);
+    const bool compact = sidebar_collapsed_ || display.x < px(1000);          // narrow windows fold the sidebar to icons
+    const float sbw = compact ? px(64) : px(256), tbh = px(56);
+    sidebar(sbw, display.y, compact);
+    topbar(sbw, display.x - sbw, tbh);
+    float top = tbh;
     if (update_info_ && !update_banner_dismissed_) {                      // impossible to miss: a bar across the top of the page
         const float bh = px(42);
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        dl->AddRectFilled(ImVec2(0, top), ImVec2(display.x, top + bh), hex(0x172554));
-        dl->AddLine(ImVec2(0, top + bh), ImVec2(display.x, top + bh), hex(0x1e3a8a));
+        dl->AddRectFilled(ImVec2(sbw, top), ImVec2(display.x, top + bh), hex(kInfoBg));
+        dl->AddLine(ImVec2(sbw, top + bh), ImVec2(display.x, top + bh), hex(kInfoLine));
         const std::string msg = "PodStudio v" + update_info_->version + " is available.";
-        ui::text_at(dl, fonts.semibold, ImVec2(px(24), top + (bh - ui::text_size(fonts.semibold, msg.c_str()).y) / 2), hex(0xbfdbfe), msg.c_str());
+        ui::text_at(dl, fonts.semibold, ImVec2(sbw + px(24), top + (bh - ui::text_size(fonts.semibold, msg.c_str()).y) / 2), hex(kInfoText), msg.c_str());
         ImGui::SetCursorPos(ImVec2(display.x - px(24) - px(32) - px(8) - px(120), top + px(6)));
         if (ImGui::Button("See what's new", ImVec2(px(120), px(30)))) open_update_popup_ = true;
         ImGui::SetCursorPos(ImVec2(display.x - px(24) - px(32), top + px(6)));
         if (ImGui::Button("X", ImVec2(px(32), px(30)))) update_banner_dismissed_ = true;
         top += bh;
     }
-    ImGui::SetCursorPos(ImVec2(0, top));
-    ImVec2 avail(display.x, display.y - top);
+    ImGui::SetCursorPos(ImVec2(sbw, top));
+    ImVec2 avail(display.x - sbw, display.y - top);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(24), px(20)));
     ImGui::BeginChild("##page", avail, ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_None);
     ImVec2 inner(avail.x - px(48), avail.y - px(40));
@@ -555,98 +597,246 @@ void App::frame(float dt, ImVec2 display) {
     draw_toast(display);
 }
 
-// ------------------------------------------------------------------------------------------------ header
-void App::header(ImVec2 display) {
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float h = px(68);
-    dl->AddLine(ImVec2(0, h), ImVec2(display.x, h), hex(kLine));
-    // logo
-    ImVec2 lp(px(24), px(16));
-    dl->AddRectFilled(lp, ImVec2(lp.x + px(36), lp.y + px(36)), hex(kAccent), px(10));
-    dl->AddCircleFilled(ImVec2(lp.x + px(18), lp.y + px(18)), px(7), hex(0xffffff), 24);
-    ui::text_at(dl, fonts.title, ImVec2(lp.x + px(48), lp.y + px(5)), hex(kText), "PodStudio");
+// ------------------------------------------------------------------------------------------------ settings
+// A tiny key=value file next to the sessions. It holds the choices that belong to the app, not to a session.
+void App::load_settings() {
+    std::ifstream in(fs::path(root_) / "settings.txt");
+    std::string line;
+    while (std::getline(in, line)) {
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string k = line.substr(0, eq), v = line.substr(eq + 1);
+        if (k == "theme") { theme_pref_ = v == "system" ? 0 : v == "light" ? 1 : 2; theme::apply(theme_pref_ == 0 ? platform::system_prefers_dark() : theme_pref_ == 2); }
+        else if (k == "sidebar") sidebar_collapsed_ = (v == "collapsed");
+    }
+}
 
-    // record button: always visible, so you can see it armed or recording from any tab
-    {
-        const bool rec = engine_.recording();
-        const bool ready = engine_.input_open() && !rendering_.load();
-        const float rw = px(124), rh = px(38);
-        ImGui::SetCursorPos(ImVec2(px(196), px(15)));
-        ImVec2 rp = ImGui::GetCursorScreenPos();
-        if (ImGui::InvisibleButton("##hdrrec", ImVec2(rw, rh)) && (ready || rec)) { rec ? stop_record() : start_record(); }
-        const bool hov = ImGui::IsItemHovered() && (ready || rec);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip(rec ? "Stop recording (Ctrl+R)" : ready ? "Start recording (Ctrl+R)" : "Connect your PodMic to record");
-        const float pulse = rec ? 0.5f + 0.5f * std::sin(float(ImGui::GetTime()) * 5.f) : 0.f;
-        const ImVec2 rq(rp.x + rw, rp.y + rh);
-        if (rec) {
-            dl->AddRectFilled(rp, rq, hex(hov ? 0xef4444 : 0xdc2626), px(10));
-            dl->AddCircleFilled(ImVec2(rp.x + px(20), rp.y + rh / 2), px(5.5f), hex(0xffffff, 0.45f + 0.55f * pulse), 20);
-            const std::string t = ui::fmt_time(engine_.rec_seconds());
-            ui::text_at(dl, fonts.mono, ImVec2(rp.x + px(36), rp.y + (rh - ui::text_size(fonts.mono, t.c_str()).y) / 2), hex(0xffffff), t.c_str());
-            const char* st = "Stop";
-            ui::text_at(dl, fonts.sm, ImVec2(rq.x - px(12) - ui::text_size(fonts.sm, st).x, rp.y + (rh - ui::text_size(fonts.sm, st).y) / 2), hex(0xffffff, 0.85f), st);
+void App::save_settings() {
+    std::ofstream out(fs::path(root_) / "settings.txt", std::ios::trunc);
+    if (!out) return;                                    // a failed settings write must never get in the way
+    out << "theme=" << (theme_pref_ == 0 ? "system" : theme_pref_ == 1 ? "light" : "dark") << "\n";
+    out << "sidebar=" << (sidebar_collapsed_ ? "collapsed" : "open") << "\n";
+}
+
+void App::debug_set_theme(bool use_dark) { theme_pref_ = use_dark ? 2 : 1; theme::apply(use_dark); }
+
+// ------------------------------------------------------------------------------------------------ sidebar and top bar
+static const char* const kPageNames[] = {"Session", "Mic", "Mix", "Recordings", "Script", "Publish"};
+
+// The Record button, always reachable so you can see it armed or recording from any page. `compact` is the icon-only form.
+void App::record_control(ImVec2 pos, float w, float h, bool compact) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const bool rec = engine_.recording();
+    const bool ready = engine_.input_open() && !rendering_.load();
+    ImGui::SetCursorPos(pos);
+    ImVec2 rp = ImGui::GetCursorScreenPos();
+    if (ImGui::InvisibleButton("##sbrec", ImVec2(w, h)) && (ready || rec)) { rec ? stop_record() : start_record(); }
+    const bool hov = ImGui::IsItemHovered() && (ready || rec);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip(rec ? "Stop recording (Ctrl+R)" : ready ? "Start recording (Ctrl+R)" : "Connect your PodMic to record");
+    const float pulse = rec ? 0.5f + 0.5f * std::sin(float(ImGui::GetTime()) * 5.f) : 0.f;
+    const ImVec2 rq(rp.x + w, rp.y + h);
+    const float cy = rp.y + h / 2;
+    if (rec) {
+        dl->AddRectFilled(rp, rq, hex(hov ? 0xef4444 : 0xdc2626), px(10));
+        if (compact) {
+            dl->AddCircleFilled(ImVec2(rp.x + w / 2, cy), px(5.5f), hex(0xffffff, 0.45f + 0.55f * pulse), 20);
         } else {
-            const ImU32 edge = ready ? hex(kAccent, hov ? 1.f : 0.8f) : hex(kLine);
-            dl->AddRectFilled(rp, rq, ready ? hex(kAccent, hov ? 0.18f : 0.10f) : hex(kRaised), px(10));
-            dl->AddRect(rp, rq, edge, px(10), 0, 1.5f);
-            dl->AddCircleFilled(ImVec2(rp.x + px(20), rp.y + rh / 2), px(5.5f), ready ? hex(kAccent) : hex(kFaint), 20);
+            dl->AddCircleFilled(ImVec2(rp.x + px(20), cy), px(5.5f), hex(0xffffff, 0.45f + 0.55f * pulse), 20);
+            const std::string t = ui::fmt_time(engine_.rec_seconds());
+            ui::text_at(dl, fonts.mono, ImVec2(rp.x + px(36), rp.y + (h - ui::text_size(fonts.mono, t.c_str()).y) / 2), hex(0xffffff), t.c_str());
+            const char* st = "Stop";
+            ui::text_at(dl, fonts.sm, ImVec2(rq.x - px(12) - ui::text_size(fonts.sm, st).x, rp.y + (h - ui::text_size(fonts.sm, st).y) / 2), hex(0xffffff, 0.85f), st);
+        }
+    } else {
+        const ImU32 edge = ready ? hex(kAccent, hov ? 1.f : 0.8f) : hex(kLine);
+        dl->AddRectFilled(rp, rq, ready ? hex(kAccent, hov ? 0.18f : 0.10f) : hex(kRaised), px(10));
+        dl->AddRect(rp, rq, edge, px(10), 0, 1.5f);
+        dl->AddCircleFilled(ImVec2(rp.x + (compact ? w / 2 : px(20)), cy), px(5.5f), ready ? hex(kAccent) : hex(kFaint), 20);
+        if (!compact) {
             const char* t = "Record";
-            ui::text_at(dl, fonts.semibold, ImVec2(rp.x + px(36), rp.y + (rh - ui::text_size(fonts.semibold, t).y) / 2), ready ? hex(kText) : hex(kFaint), t);
+            ui::text_at(dl, fonts.semibold, ImVec2(rp.x + px(36), rp.y + (h - ui::text_size(fonts.semibold, t).y) / 2), ready ? hex(kText) : hex(kFaint), t);
+        }
+    }
+}
+
+void App::sidebar(float w, float h, bool compact) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), hex(kSidebar));
+    dl->AddLine(ImVec2(w - 0.5f, 0), ImVec2(w - 0.5f, h), hex(kLine));
+    const float pad = px(14), iw = w - pad * 2;
+
+    // brand tile and the current session; click to switch or start a session
+    {
+        ImGui::SetCursorPos(ImVec2(pad, px(14)));
+        ImVec2 bp = ImGui::GetCursorScreenPos();
+        const float bh = px(40);
+        if (ImGui::InvisibleButton("##brand", ImVec2(iw, bh))) { open_session_popup_ = true; refresh_sessions(); }
+        const bool hov = ImGui::IsItemHovered();
+        if (hov && !compact) dl->AddRectFilled(ImVec2(bp.x - px(6), bp.y - px(2)), ImVec2(bp.x + iw + px(6), bp.y + bh + px(2)), hex(kSidebarActive, 0.6f), px(8));
+        if (hov && compact) ImGui::SetTooltip("%s", have_proj_ ? proj_.name.c_str() : "No session");
+        ImVec2 lp(bp.x, bp.y + (bh - px(36)) / 2);
+        ui::brand_mark(lp, px(36));
+        if (!compact) {
+            ui::text_at(dl, fonts.semibold, ImVec2(lp.x + px(48), bp.y + px(2)), hex(kText), "PodStudio");
+            const std::string sname = ui::fit_text(fonts.sm, have_proj_ ? proj_.name : "No session", iw - px(48) - px(22));
+            ui::text_at(dl, fonts.sm, ImVec2(lp.x + px(48), bp.y + px(21)), hex(kDim), sname.c_str());
+            const float cx = bp.x + iw - px(8), cy = bp.y + bh / 2;
+            dl->AddTriangleFilled(ImVec2(cx - px(4), cy - px(1)), ImVec2(cx + px(4), cy - px(1)), ImVec2(cx, cy + px(4)), hex(kDim));
         }
     }
 
-    // tabs, after the record button
-    static const char* tabs[] = {"Session", "Mic", "Mix", "Recordings", "Script", "Publish"};
-    const float tabs_x = px(196 + 124 + 14);
-    ImGui::SetCursorPos(ImVec2(tabs_x, px(16)));
-    int sel = int(page_);
-    float tabs_w = 0;
-    if (ui::icon_tabs(tabs, 6, &sel, /*with_labels=*/false, &tabs_w)) page_ = Page(sel);
-    const float tabs_end = tabs_x + tabs_w;
+    record_control(ImVec2(pad, px(68)), iw, px(38), compact);
 
-    // right side: session button and mic pill (shorter on narrow windows)
-    const bool ok = engine_.input_open();
-    const char* mic_text = ok ? (demo_ ? "Demo signal" : "PodMic USB connected") : "PodMic USB not connected";
-    ImVec2 ms = ui::text_size(fonts.body, mic_text);
-    const float pw = ms.x + px(40);
-    const float max_sbw = std::max(px(140), std::min(px(260), display.x - px(24) - tabs_end - px(16) - pw - px(10)));
-    std::string sname = have_proj_ ? proj_.name : "No session";
-    sname = ui::fit_text(fonts.semibold, sname, max_sbw - px(44));
-    ImVec2 ss = ui::text_size(fonts.semibold, sname.c_str());
-    const float sbw = ss.x + px(44);
-    float x = display.x - px(24) - sbw;
-    ImGui::SetCursorPos(ImVec2(x, px(15)));
-    ImVec2 bp = ImGui::GetCursorScreenPos();
-    if (ImGui::InvisibleButton("##sess", ImVec2(sbw, px(38)))) { open_session_popup_ = true; refresh_sessions(); }
-    const bool hov = ImGui::IsItemHovered();
-    dl->AddRectFilled(bp, ImVec2(bp.x + sbw, bp.y + px(38)), hex(hov ? kMuted : kRaised), px(10));
-    dl->AddRect(bp, ImVec2(bp.x + sbw, bp.y + px(38)), hex(kLine), px(10));
-    ui::text_at(dl, fonts.semibold, ImVec2(bp.x + px(14), bp.y + (px(38) - ss.y) / 2), hex(kText), sname.c_str());
-    dl->AddTriangleFilled(ImVec2(bp.x + sbw - px(22), bp.y + px(16)), ImVec2(bp.x + sbw - px(12), bp.y + px(16)),
-                          ImVec2(bp.x + sbw - px(17), bp.y + px(22)), hex(kDim));
-    ImVec2 pp(x - px(10) - pw, bp.y);
-    dl->AddRectFilled(pp, ImVec2(pp.x + pw, pp.y + px(38)), hex(ok ? 0x0f2a1a : 0x2a1f0a), px(19));
-    dl->AddRect(pp, ImVec2(pp.x + pw, pp.y + px(38)), hex(ok ? 0x14532d : 0x713f12), px(19));
-    dl->AddCircleFilled(ImVec2(pp.x + px(17), pp.y + px(19)), px(4), hex(ok ? kOk : kWarn), 16);
-    ui::text_at(dl, fonts.body, ImVec2(pp.x + px(30), pp.y + (px(38) - ms.y) / 2), hex(ok ? 0x86efac : 0xfcd34d), mic_text);
+    // pages
+    float y = px(122);
+    if (!compact) { ui::text_at(dl, fonts.sm, ImVec2(pad + px(8), y + px(2)), hex(kFaint), "Studio"); y += px(24); }
+    for (int i = 0; i < kPageCount; i++) {
+        ImGui::SetCursorPos(ImVec2(pad, y));
+        char id[24]; std::snprintf(id, sizeof id, "##nav%d", i);
+        char badge[8] = "";
+        if (i == kRecordings && !sessions_.empty()) std::snprintf(badge, sizeof badge, "%s", sessions_.size() > 99 ? "99+" : std::to_string(sessions_.size()).c_str());
+        if (ui::nav_item(id, i, kPageNames[i], page_ == i, compact, iw, badge)) page_ = Page(i);
+        y += px(40);
+    }
 
-    if (update_info_) {                                                  // "Update available", if there is room; else a dot
+    // footer: mic status and About
+    const float foot = h - px(92);
+    dl->AddLine(ImVec2(pad, foot - px(6)), ImVec2(w - pad, foot - px(6)), hex(kLine));
+    {
+        const bool ok = engine_.input_open();
+        const char* mic_text = ok ? (demo_ ? "Demo signal" : "PodMic USB connected") : "PodMic USB not connected";
+        ImGui::SetCursorPos(ImVec2(pad, foot));
+        ImVec2 mp = ImGui::GetCursorScreenPos();
+        ImGui::InvisibleButton("##micstatus", ImVec2(iw, px(30)));
+        if (ImGui::IsItemHovered() && compact) ImGui::SetTooltip("%s", mic_text);
+        const float cy = mp.y + px(15);
+        dl->AddCircleFilled(ImVec2(compact ? mp.x + iw / 2 : mp.x + px(14), cy), px(4), hex(ok ? kOk : kWarn), 16);
+        if (!compact) {
+            const std::string t = ui::fit_text(fonts.sm, mic_text, iw - px(34));
+            ui::text_at(dl, fonts.sm, ImVec2(mp.x + px(28), cy - ui::text_size(fonts.sm, t.c_str()).y / 2), hex(ok ? kOkText : kWarnText), t.c_str());
+        }
+    }
+    ImGui::SetCursorPos(ImVec2(pad, foot + px(34)));
+    {
+        ImVec2 ap = ImGui::GetCursorScreenPos();
+        if (ImGui::InvisibleButton("##about", ImVec2(iw, px(32)))) open_about_popup_ = true;
+        const bool hov = ImGui::IsItemHovered();
+        if (hov) dl->AddRectFilled(ap, ImVec2(ap.x + iw, ap.y + px(32)), hex(kSidebarActive, 0.6f), px(8));
+        if (hov && compact) ImGui::SetTooltip("About PodStudio");
+        const char* t = "About";
+        const std::string ver = std::string("v") + PS_VERSION;
+        ImVec2 ts = ui::text_size(fonts.body, t);
+        ui::text_at(dl, fonts.body, ImVec2(compact ? ap.x + (iw - ts.x) / 2 : ap.x + px(14), ap.y + (px(32) - ts.y) / 2), hex(hov ? kText : kDim), t);
+        if (!compact) {
+            ImVec2 vs = ui::text_size(fonts.sm, ver.c_str());
+            ui::text_at(dl, fonts.sm, ImVec2(ap.x + iw - px(10) - vs.x, ap.y + (px(32) - vs.y) / 2), hex(kFaint), ver.c_str());
+        }
+    }
+
+    // recent sessions, in whatever room is left between the pages and the footer
+    if (!compact) {
+        y += px(10);
+        ui::text_at(dl, fonts.sm, ImVec2(pad + px(8), y + px(4)), hex(kFaint), "Sessions");
+        ImGui::SetCursorPos(ImVec2(w - pad - px(26), y));
+        ImVec2 pp = ImGui::GetCursorScreenPos();
+        const std::string blocked = switch_blocker();
+        if (ImGui::InvisibleButton("##newsess", ImVec2(px(26), px(26)))) new_session("Session " + stamp());
+        if (ImGui::IsItemHovered()) {
+            dl->AddRectFilled(pp, ImVec2(pp.x + px(26), pp.y + px(26)), hex(kSidebarActive, 0.7f), px(7));
+            ImGui::SetTooltip("%s", blocked.empty() ? "New session" : blocked.c_str());
+        }
+        const ImVec2 pc(pp.x + px(13), pp.y + px(13));
+        dl->AddLine(ImVec2(pc.x - px(5), pc.y), ImVec2(pc.x + px(5), pc.y), hex(kDim), px(1.6f));
+        dl->AddLine(ImVec2(pc.x, pc.y - px(5)), ImVec2(pc.x, pc.y + px(5)), hex(kDim), px(1.6f));
+        y += px(30);
+        const float row_h = px(46);
+        for (size_t i = 0; i < sessions_.size() && i < 5 && y + row_h < foot - px(10); i++) {
+            const SessionInfo& si = sessions_[i];
+            const bool cur = have_proj_ && si.path == proj_.root;
+            ImGui::SetCursorPos(ImVec2(pad, y));
+            ImVec2 rp = ImGui::GetCursorScreenPos();
+            char id[24]; std::snprintf(id, sizeof id, "##recent%zu", i);
+            if (ImGui::InvisibleButton(id, ImVec2(iw, row_h - px(4))) && !cur) open_session(si.path);
+            const bool hov = ImGui::IsItemHovered();
+            if (hov && !cur && !blocked.empty()) ImGui::SetTooltip("%s", blocked.c_str());
+            if (cur) dl->AddRectFilled(rp, ImVec2(rp.x + iw, rp.y + row_h - px(4)), hex(kSidebarActive), px(8));
+            else if (hov) dl->AddRectFilled(rp, ImVec2(rp.x + iw, rp.y + row_h - px(4)), hex(kSidebarActive, 0.6f), px(8));
+            const std::string nm = ui::fit_text(cur ? fonts.semibold : fonts.body, si.name, iw - px(24));
+            ui::text_at(dl, cur ? fonts.semibold : fonts.body, ImVec2(rp.x + px(12), rp.y + px(4)), hex(cur || hov ? kText : kDim), nm.c_str());
+            ui::text_at(dl, fonts.mono, ImVec2(rp.x + px(12), rp.y + px(22)), hex(kFaint), ui::fit_text(fonts.mono, friendly_when(si.created, si.duration), iw - px(24)).c_str());
+            y += row_h;
+        }
+    }
+}
+
+void App::topbar(float x0, float w, float h) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddLine(ImVec2(x0, h), ImVec2(x0 + w, h), hex(kLine));
+    const float by = (h - px(36)) / 2;
+
+    ImGui::SetCursorPos(ImVec2(x0 + px(14), by));
+    if (ui::icon_button("##sbtoggle", sidebar_collapsed_ ? "Show the sidebar" : "Hide the sidebar")) { sidebar_collapsed_ = !sidebar_collapsed_; save_settings(); }
+
+    // right side, built from the edge inwards: theme control (system, light, dark), mic badge, update pill, recording badge
+    float rx = x0 + w - px(14);
+    {
+        const float seg_w = px(34), seg_h = px(32);
+        rx -= seg_w * 3;
+        ImGui::SetCursorPos(ImVec2(rx, (h - seg_h) / 2));
+        static const char* const tips[] = {"Follow the system theme", "Light theme", "Dark theme"};
+        int sel = theme_pref_;
+        if (ui::segmented("##themeseg", 3, &sel, seg_w, seg_h, [](ImDrawList* d, int i, ImVec2 c, ImVec2, ImU32 col) { ui::theme_icon(d, i, c, px(7.5f), col); })) {
+            theme_pref_ = sel;
+            theme::apply(sel == 0 ? platform::system_prefers_dark() : sel == 2);
+            save_settings();
+        }
+        for (int i = 0; i < 3; i++) {                                                       // tooltips for the three icons
+            const ImVec2 a(rx + seg_w * float(i), (h - seg_h) / 2), b2(a.x + seg_w, a.y + seg_h);
+            if (ImGui::IsMouseHoveringRect(a, b2)) ImGui::SetTooltip("%s", tips[i]);
+        }
+    }
+    {
+        const bool ok = engine_.input_open();
+        const char* t = ok ? (demo_ ? "Demo signal" : "PodMic USB") : "No mic";
+        const ImVec2 ts = ui::text_size(fonts.sm, t);
+        const float w2 = ts.x + px(30);
+        rx -= px(10) + w2;
+        ui::badge(ImVec2(rx, (h - px(24)) / 2), t, hex(ok ? kOk : kWarn), hex(ok ? kOkText : kWarnText), hex(ok ? kOkBg : kWarnBg), hex(ok ? kOkLine : kWarnLine), false);
+    }
+
+    float left_limit = x0 + px(14) + px(36) + px(12);
+    if (update_info_) {
         const char* t = "Update available";
         ImVec2 ts = ui::text_size(fonts.semibold, t);
-        const float bw = ts.x + px(34), ux = pp.x - px(10) - bw;
-        if (ux > tabs_end + px(10)) {
-            ImGui::SetCursorPos(ImVec2(ux, px(15)));
-            ImVec2 ub = ImGui::GetCursorScreenPos();
-            if (ImGui::InvisibleButton("##upd", ImVec2(bw, px(38)))) open_update_popup_ = true;
-            const bool hv = ImGui::IsItemHovered();
-            dl->AddRectFilled(ub, ImVec2(ub.x + bw, ub.y + px(38)), hex(hv ? 0x1e3a8a : 0x172554), px(19));
-            dl->AddRect(ub, ImVec2(ub.x + bw, ub.y + px(38)), hex(0x3b82f6), px(19));
-            ui::text_at(dl, fonts.semibold, ImVec2(ub.x + px(17), ub.y + (px(38) - ts.y) / 2), hex(0x93c5fd), t);
-        } else {
-            dl->AddCircleFilled(ImVec2(bp.x + sbw - px(4), bp.y + px(4)), px(5), hex(0x3b82f6), 16);
-            if (ImGui::IsMouseClicked(0) && hov) open_update_popup_ = true;
-        }
+        const float bw = ts.x + px(34);
+        rx -= px(10) + bw;
+        ImGui::SetCursorPos(ImVec2(rx, px(9)));
+        ImVec2 ub = ImGui::GetCursorScreenPos();
+        if (ImGui::InvisibleButton("##upd", ImVec2(bw, px(38)))) open_update_popup_ = true;
+        const bool hv = ImGui::IsItemHovered();
+        dl->AddRectFilled(ub, ImVec2(ub.x + bw, ub.y + px(38)), hex(hv ? kInfoBgHover : kInfoBg), px(19));
+        dl->AddRect(ub, ImVec2(ub.x + bw, ub.y + px(38)), hex(kInfoAccent), px(19));
+        ui::text_at(dl, fonts.semibold, ImVec2(ub.x + px(17), ub.y + (px(38) - ts.y) / 2), hex(kInfoPillText), t);
     }
+    if (engine_.recording()) {
+        const std::string t = "REC  " + ui::fmt_time(engine_.rec_seconds());
+        ImVec2 ts = ui::text_size(fonts.mono, t.c_str());
+        const float bw = ts.x + px(34), bh = px(28);
+        rx -= px(10) + bw;
+        const float pulse = 0.5f + 0.5f * std::sin(float(ImGui::GetTime()) * 5.f);
+        ImVec2 rp(rx, (h - bh) / 2);
+        dl->AddRectFilled(rp, ImVec2(rp.x + bw, rp.y + bh), hex(kAccent, 0.14f), bh / 2);
+        dl->AddRect(rp, ImVec2(rp.x + bw, rp.y + bh), hex(kAccent, 0.6f), bh / 2);
+        dl->AddCircleFilled(ImVec2(rp.x + px(14), rp.y + bh / 2), px(4), hex(kAccent, 0.5f + 0.5f * pulse), 16);
+        ui::text_at(dl, fonts.mono, ImVec2(rp.x + px(26), rp.y + (bh - ts.y) / 2), hex(kAccent), t.c_str());
+    }
+
+    // breadcrumb: session / page
+    const std::string sname = ui::fit_text(fonts.body, have_proj_ ? proj_.name : "No session", std::max(px(80), (rx - left_limit - px(40)) * 0.6f));
+    ImVec2 ss = ui::text_size(fonts.body, sname.c_str());
+    ui::text_at(dl, fonts.body, ImVec2(left_limit, (h - ss.y) / 2), hex(kDim), sname.c_str());
+    ui::text_at(dl, fonts.body, ImVec2(left_limit + ss.x + px(8), (h - ss.y) / 2), hex(kFaint), "/");
+    ui::text_at(dl, fonts.semibold, ImVec2(left_limit + ss.x + px(24), (h - ss.y) / 2), hex(kText), kPageNames[page_]);
 }
 
 void App::about_popup() {
@@ -816,7 +1006,7 @@ void App::update_popup() {
             ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, p.y + px(4)), ImVec2(p.x + w, p.y + px(8)), hex(kMuted), px(2));
             if (f >= 0) ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, p.y + px(4)), ImVec2(p.x + w * f, p.y + px(8)), hex(kText), px(2));
             ImGui::Dummy(ImVec2(0, px(12)));
-        } else if (!error.empty()) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(0xfca5a5)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
+        } else if (!error.empty()) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kErrText)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
         else if (!status.empty()) ui::label_dim(status.c_str());
         ImGui::Dummy(ImVec2(0, px(8)));
         const bool ready = !path.empty() && error.empty() && !update_busy_;

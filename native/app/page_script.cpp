@@ -71,7 +71,7 @@ void App::page_script(ImVec2 avail) {
     const float h = avail.y - px(76);
     if (!prompter_) {
         ImGui::PushFont(fonts.body);
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, hexv(0x0a0a0c));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, hexv(kInset));
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(22), px(18)));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, px(14));
         if (ImGui::InputTextMultiline("##script", &script_, ImVec2(avail.x, h), ImGuiInputTextFlags_AllowTabInput)) {
@@ -85,7 +85,7 @@ void App::page_script(ImVec2 avail) {
         }
     } else {
         // teleprompter: big wrapped text, scrolled by time
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, hexv(0x050506));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, hexv(kInset));
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, px(14));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(60), px(40)));
         ImGui::BeginChild("##prompter", ImVec2(avail.x, h), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding);

@@ -27,7 +27,7 @@ ID3D11DeviceContext* g_ctx = nullptr;
 IDXGISwapChain* g_swap = nullptr;
 ID3D11RenderTargetView* g_rtv = nullptr;
 UINT g_resize_w = 0, g_resize_h = 0;
-float g_scale = 1.0f, g_new_scale = 1.0f;
+float g_scale = 1.0f, g_new_scale = 1.0f, g_scale_override = 0.f;   // the override (PODSTUDIO_UI_SCALE) is for CI screenshots on a small screen
 bool g_scale_changed = false, g_occluded = false;
 
 void create_rtv() {
@@ -74,7 +74,7 @@ LRESULT WINAPI wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_GETMINMAXINFO: {
             auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-            const float s = ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd);
+            const float s = g_scale_override > 0.f ? g_scale_override : ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd);
             mm->ptMinTrackSize.x = LONG(1140 * s); mm->ptMinTrackSize.y = LONG(620 * s);
             return 0;
         }
@@ -113,6 +113,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     POINT origin{0, 0};
     HMONITOR mon = MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
     g_scale = ImGui_ImplWin32_GetDpiScaleForMonitor(mon);
+    if (const wchar_t* ov = _wgetenv(L"PODSTUDIO_UI_SCALE")) {          // CI: draw smaller so a 1140 px window fits a 1024 px screen
+        const float f = float(_wtof(ov));
+        if (f >= 0.5f && f <= 2.0f) { g_scale = f; g_scale_override = f; }
+    }
     g_new_scale = g_scale;
     // Open at 1240x800 (at 100% scaling), but never larger than 92% of the usable screen, and centred.
     RECT work{0, 0, 1920, 1080};
@@ -121,11 +125,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     const int win_w = std::min(int(1240 * g_scale), int(work_w * 0.92)), win_h = std::min(int(800 * g_scale), int(work_h * 0.92));
     HWND hwnd = CreateWindowW(wc.lpszClassName, L"PodStudio", WS_OVERLAPPEDWINDOW, int(work.left) + (work_w - win_w) / 2,
                               int(work.top) + (work_h - win_h) / 2, win_w, win_h, nullptr, nullptr, inst, nullptr);
-    const BOOL dark = TRUE;                              // dark title bar to match the interface
-    DwmSetWindowAttribute(hwnd, 20, &dark, sizeof dark);
-    const COLORREF caption = RGB(9, 9, 11), text = RGB(250, 250, 250);
-    DwmSetWindowAttribute(hwnd, 35, &caption, sizeof caption);
-    DwmSetWindowAttribute(hwnd, 36, &text, sizeof text);
+    auto title_bar = [&](bool use_dark) {                 // the title bar follows the light/dark theme
+        const BOOL d = use_dark ? TRUE : FALSE;
+        DwmSetWindowAttribute(hwnd, 20, &d, sizeof d);
+        const COLORREF caption = use_dark ? RGB(9, 9, 11) : RGB(255, 255, 255), text = use_dark ? RGB(250, 250, 250) : RGB(9, 9, 11);
+        DwmSetWindowAttribute(hwnd, 35, &caption, sizeof caption);
+        DwmSetWindowAttribute(hwnd, 36, &text, sizeof text);
+    };
+    title_bar(true);
 
     if (!create_device(hwnd)) {
         MessageBoxW(nullptr, L"PodStudio couldn't start Direct3D 11. Please update your graphics driver.", L"PodStudio", MB_ICONERROR);
@@ -145,6 +152,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     app.init();
     for (int i = 1; i + 1 < __argc; i++)                  // --page N opens a tab directly (used by the CI screenshots)
         if (std::wcscmp(__wargv[i], L"--page") == 0) app.debug_set_page(_wtoi(__wargv[i + 1]));
+    for (int i = 1; i + 1 < __argc; i++) {                // --theme light|dark and --sidebar collapsed|open, also for the screenshots
+        if (std::wcscmp(__wargv[i], L"--theme") == 0) app.debug_set_theme(std::wcscmp(__wargv[i + 1], L"light") != 0);
+        if (std::wcscmp(__wargv[i], L"--sidebar") == 0) app.debug_set_sidebar(std::wcscmp(__wargv[i + 1], L"collapsed") == 0);
+        if (std::wcscmp(__wargv[i], L"--scroll") == 0 && std::wcscmp(__wargv[i + 1], L"bottom") == 0) app.debug_scroll_bottom();
+        if (std::wcscmp(__wargv[i], L"--mic") == 0 && std::wcscmp(__wargv[i + 1], L"advanced") == 0) app.debug_mic_advanced();
+    }
+    bool title_dark = true;
+    title_bar(theme::dark); title_dark = theme::dark;
 
     LARGE_INTEGER freq, last;
     QueryPerformanceFrequency(&freq); QueryPerformanceCounter(&last);
@@ -180,8 +195,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         last = now;
         RECT rc; GetClientRect(hwnd, &rc);
         app.frame(std::min(dt, 0.1f), ImVec2(float(rc.right - rc.left), float(rc.bottom - rc.top)));
+        if (theme::dark != title_dark) { title_dark = theme::dark; title_bar(title_dark); }
         ImGui::Render();
-        const float clear[4] = {0.035f, 0.035f, 0.043f, 1.0f};
+        const float clear[4] = {float((theme::kBg >> 16) & 255) / 255.f, float((theme::kBg >> 8) & 255) / 255.f, float(theme::kBg & 255) / 255.f, 1.0f};
         g_ctx->OMSetRenderTargets(1, &g_rtv, nullptr);
         g_ctx->ClearRenderTargetView(g_rtv, clear);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());

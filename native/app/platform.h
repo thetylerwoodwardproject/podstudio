@@ -5,6 +5,7 @@
 
 namespace platform {
 
+bool system_prefers_dark();                              // the OS is set to dark mode for apps (true if it can't tell)
 std::string exe_dir();                                   // folder holding PodStudio.exe
 // Native "Open" / "Save" dialogs. `patterns` like "*.wav;*.mp3". Return "" if cancelled or unavailable.
 std::string open_file_dialog(const char* title, const char* description, const char* patterns);
