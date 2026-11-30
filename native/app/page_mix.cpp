@@ -120,7 +120,7 @@ void App::page_mix(ImVec2 avail) {
             if (r.ducked) flags += "Ducked  -  ";
             if (r.limited) flags += "Limited  -  ";
             flags += (lufs_ok && tp_ok) ? "Meets the podcast standard" : "Outside the podcast standard";
-            ImGui::PushStyleColor(ImGuiCol_Text, hexv((lufs_ok && tp_ok) ? 0x86efac : 0xfcd34d));
+            ImGui::PushStyleColor(ImGuiCol_Text, hexv((lufs_ok && tp_ok) ? kOkText : kWarnText));
             ui::label_dim(flags.c_str());
             ImGui::PopStyleColor();
             for (auto& n : r.notes) ui::label_dim(n.c_str());

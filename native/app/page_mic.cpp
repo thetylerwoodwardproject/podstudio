@@ -40,9 +40,9 @@ void App::page_mic(ImVec2 avail) {
         else if (mic_state_ == 3) { std::lock_guard<std::mutex> l(mic_mu_); msg = mic_error_.empty() ? "The mic's controls didn't answer." : mic_error_; }
         else msg = "PodMic USB not detected. Plug it in to control its on-board processing.";
         const float h = px(44);
-        dl->AddRectFilled(p, ImVec2(p.x + W, p.y + h), hex(0x2a1f0a), px(10));
-        dl->AddRect(p, ImVec2(p.x + W, p.y + h), hex(0x713f12), px(10));
-        ui::text_at(dl, fonts.body, ImVec2(p.x + px(16), p.y + (h - ui::text_size(fonts.body, msg.c_str()).y) / 2), hex(0xfcd34d), msg.c_str());
+        dl->AddRectFilled(p, ImVec2(p.x + W, p.y + h), hex(kWarnBg), px(10));
+        dl->AddRect(p, ImVec2(p.x + W, p.y + h), hex(kWarnLine), px(10));
+        ui::text_at(dl, fonts.body, ImVec2(p.x + px(16), p.y + (h - ui::text_size(fonts.body, msg.c_str()).y) / 2), hex(kWarnText), msg.c_str());
         ImGui::Dummy(ImVec2(W, h + px(12)));
     }
     auto flag = [&](const char* k) -> bool& { return *reinterpret_cast<bool*>(&mic_flags_[k]); };

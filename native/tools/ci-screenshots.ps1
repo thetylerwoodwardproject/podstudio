@@ -1,6 +1,7 @@
 # Launches PodStudio on each page with the demo signal, captures the app window, and prints a small JPEG of each as base64
 # between SCREENSHOT-BEGIN/END markers in the log (the CI network can't hand artifacts to every viewer).
-param([string]$Exe, [int[]]$Pages = @(0), [int]$Width = 900, [int]$Quality = 60, [string]$OutDir = "shots", [switch]$NoPrint)
+param([string]$Exe, [int[]]$Pages = @(0), [int]$Width = 900, [int]$Quality = 60, [string]$OutDir = "shots", [switch]$NoPrint,
+      [ValidateSet("dark", "light")][string]$Theme = "dark", [ValidateSet("open", "collapsed")][string]$Sidebar = "open")
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -14,7 +15,8 @@ public class Win {
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $env:PODSTUDIO_DEMO = "1"
 foreach ($page in $Pages) {
-  $p = Start-Process $Exe -ArgumentList @("--page", "$page") -PassThru
+  $tag = "page$page-$Theme-$Sidebar"
+  $p = Start-Process $Exe -ArgumentList @("--page", "$page", "--theme", $Theme, "--sidebar", $Sidebar) -PassThru
   Start-Sleep -Seconds 8
   if ($p.HasExited) { Write-Host "page ${page}: exited early with code $($p.ExitCode)"; continue }
   try {
@@ -29,7 +31,7 @@ foreach ($page in $Pages) {
     $bmp = New-Object System.Drawing.Bitmap $w, $ht
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($r.L, $r.T, 0, 0, (New-Object System.Drawing.Size $w, $ht))
-    $bmp.Save("$OutDir\page$page.png")
+    $bmp.Save("$OutDir\$tag.png")
     $nh = [int]($ht * $Width / $w)
     $small = New-Object System.Drawing.Bitmap $Width, $nh
     $gs = [System.Drawing.Graphics]::FromImage($small)
@@ -38,13 +40,13 @@ foreach ($page in $Pages) {
     $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
     $ep = New-Object System.Drawing.Imaging.EncoderParameters 1
     $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([int64]$Quality)
-    $jpg = "$OutDir\page$page.jpg"
+    $jpg = "$OutDir\$tag.jpg"
     $small.Save($jpg, $codec, $ep)
     if ($NoPrint) { Stop-Process -Id $p.Id -Force; continue }
     $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($jpg))
-    Write-Host "SCREENSHOT-BEGIN page$page $($b64.Length)"
+    Write-Host "SCREENSHOT-BEGIN $tag $($b64.Length)"
     for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i)) }
-    Write-Host "SCREENSHOT-END page$page"
+    Write-Host "SCREENSHOT-END $tag"
   } catch { Write-Host "page ${page}: no screenshot: $_" }
   Stop-Process -Id $p.Id -Force
 }

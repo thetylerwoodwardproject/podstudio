@@ -97,7 +97,7 @@ void App::page_recordings(ImVec2 avail) {
             const float w = ImGui::GetContentRegionAvail().x, h = px(56);
             if (ImGui::InvisibleButton("##r", ImVec2(w, h))) select_session(int(i));
             const bool sel = int(i) == sel_session_;
-            dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), hex(sel ? kMuted : ImGui::IsItemHovered() ? kRaised : 0x0c0c0e), px(10));
+            dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), hex(sel ? kMuted : ImGui::IsItemHovered() ? kRaised : kCard), px(10));
             ImGui::PushClipRect(p, ImVec2(p.x + w - px(8), p.y + h), true);
             ui::text_at(dl, fonts.semibold, ImVec2(p.x + px(12), p.y + px(9)), hex(kText), ui::fit_text(fonts.semibold, s.name, w - px(36)).c_str());
             std::string sub = s.created + (s.duration > 0 ? "  -  " + ui::fmt_time(s.duration) : "");
@@ -143,7 +143,7 @@ void App::page_recordings(ImVec2 avail) {
         const float ww = ImGui::GetContentRegionAvail().x, wh = std::min(px(230), avail.y * 0.36f);
         ImGui::InvisibleButton("##wave", ImVec2(ww, wh));
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        dl->AddRectFilled(wp, ImVec2(wp.x + ww, wp.y + wh), hex(0x0a0a0c), px(12));
+        dl->AddRectFilled(wp, ImVec2(wp.x + ww, wp.y + wh), hex(kInset), px(12));
         dl->AddRect(wp, ImVec2(wp.x + ww, wp.y + wh), hex(kLine), px(12));
         const double dur = std::max(engine_.preview_duration(), peaks_dur_);
         if (have_audio && ImGui::IsItemActive()) {
@@ -162,7 +162,7 @@ void App::page_recordings(ImVec2 avail) {
                 for (int b = b0; b < std::min(b1, bins); b++) { lo = std::min(lo, peaks_min_[size_t(b)]); hi = std::max(hi, peaks_max_[size_t(b)]); }
                 const float px_ = wp.x + float(x);
                 const float y0 = mid - std::min(1.f, hi) * amp, y1 = mid - std::max(-1.f, lo) * amp;
-                dl->AddLine(ImVec2(px_ + 0.5f, y0), ImVec2(px_ + 0.5f, std::max(y1, y0 + 1.f)), px_ < playx ? hex(0xe4e4e7) : hex(0x52525b), 1.f);
+                dl->AddLine(ImVec2(px_ + 0.5f, y0), ImVec2(px_ + 0.5f, std::max(y1, y0 + 1.f)), px_ < playx ? hex(kText, 0.9f) : hex(kFaint), 1.f);
             }
             // hotkey hits and chapters
             for (const Event& ev : view_.events) {

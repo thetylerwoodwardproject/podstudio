@@ -50,7 +50,7 @@ void App::connect_overlay(ImVec2 pos, ImVec2 size) {
     dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), hex(kBg, 0.93f), px(14));
     const float cw = px(520), ch = show_other_inputs_ ? px(420) : px(300);
     ImVec2 c(pos.x + (size.x - cw) / 2, pos.y + std::max(px(10), (size.y - ch) / 2 - px(20)));
-    dl->AddRectFilled(c, ImVec2(c.x + cw, c.y + ch), hex(0x0f0f12), px(16));
+    dl->AddRectFilled(c, ImVec2(c.x + cw, c.y + ch), hex(kInset), px(16));
     dl->AddRect(c, ImVec2(c.x + cw, c.y + ch), hex(kLine), px(16));
     // microphone glyph
     ImVec2 m(c.x + cw / 2, c.y + px(66));
@@ -121,7 +121,7 @@ void App::page_session(ImVec2 avail) {
             if (lufs) std::snprintf(cap, sizeof cap, "momentary, target %.0f", proj_.target_lufs); else std::snprintf(cap, sizeof cap, "peak");
             const ImVec2 ns = ui::text_size(fonts.semibold, "Master"), vs = ui::text_size(fonts.mono, val), cs = ui::text_size(fonts.sm, cap);
             const float cx = p.x + col_w / 2, title_w = px(14) + ns.x;
-            dl->AddCircleFilled(ImVec2(cx - title_w / 2 + px(5), p.y + px(10)), px(4.5f), hex(0xfafafa), 16);
+            dl->AddCircleFilled(ImVec2(cx - title_w / 2 + px(5), p.y + px(10)), px(4.5f), hex(kText), 16);
             ui::text_at(dl, fonts.semibold, ImVec2(cx - title_w / 2 + px(14), p.y), hex(kText), "Master");
             ui::text_at(dl, fonts.mono, ImVec2(cx - vs.x / 2, p.y + px(24)), hex(kText), val);
             ui::text_at(dl, fonts.sm, ImVec2(cx - cs.x / 2, p.y + px(42)), hex(kDim), cap);

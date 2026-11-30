@@ -5,7 +5,7 @@ name: Build Windows app
 on:
   push:
     tags: ['v*']
-    branches: ['claude/great-darwin-ko99r5']
+    branches: ['claude/great-darwin-ko99r5', 'claude/adoring-euler-xyf1pe']
   workflow_dispatch:
 
 permissions:
@@ -56,7 +56,10 @@ jobs:
           if ($p.HasExited) { Write-Host "PodStudio exited early with code $($p.ExitCode)"; exit 1 }
           Write-Host "PodStudio is running (responding: $($p.Responding))"
           Stop-Process -Id $p.Id -Force
-          ./native/tools/ci-screenshots.ps1 -Exe "$PWD\dist\native\PodStudio.exe" -Pages 0 -Width 600 -Quality 45 -OutDir "$PWD\shots" -NoPrint
+          $exe = "$PWD\dist\native\PodStudio.exe"
+          ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 0,1,2,3,4,5 -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
+          ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 0,1 -Theme light -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
+          ./native/tools/ci-screenshots.ps1 -Exe $exe -Pages 0 -Sidebar collapsed -Width 900 -Quality 70 -OutDir "$PWD\shots" -NoPrint
       - name: Installer and portable zip
         shell: pwsh
         run: |

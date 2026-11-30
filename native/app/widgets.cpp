@@ -57,7 +57,7 @@ void meter_vertical(const char* id, const MeterState& m, float h, bool ruler_rig
         const float y1 = p.y + h - i * (seg_h + gap), y0 = y1 - seg_h;
         ImU32 on = db_mid > -3.f ? hex(kAccent) : db_mid > -12.f ? hex(kWarn) : hex(kOk);
         bool lit = m.level >= db_mid;
-        dl->AddRectFilled(ImVec2(p.x, y0), ImVec2(p.x + bar_w, y1), lit ? on : hex(0x1d1d21), px(2));
+        dl->AddRectFilled(ImVec2(p.x, y0), ImVec2(p.x + bar_w, y1), lit ? on : hex(kMeterOff), px(2));
     }
     if (m.peak > -59.f) {                                                    // peak-hold tick
         float y = p.y + h - db_to_frac(m.peak) * h;
@@ -96,7 +96,7 @@ void meter_horizontal(const MeterState& m, float w, float h) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 p = ImGui::GetCursorScreenPos();
     ImGui::Dummy(ImVec2(w, h));
-    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), hex(0x1d1d21), h / 2);
+    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), hex(kMeterOff), h / 2);
     float f = db_to_frac(m.level);
     if (f > 0) {
         ImU32 c = m.level > -3.f ? hex(kAccent) : m.level > -12.f ? hex(kWarn) : hex(kOk);
@@ -128,7 +128,7 @@ bool fader(const char* id, float* db, float h, unsigned color) {
     const float frac = (clampf(*db, -60.f, 12.f) + 60.f) / 72.f;
     const float ty = p.y + travel * (1.f - frac) + thumb_h / 2;                  // thumb centre
     const float unity_y = p.y + travel * (1.f - 60.f / 72.f) + thumb_h / 2;
-    dl->AddRectFilled(ImVec2(cx - px(2), p.y + thumb_h / 2), ImVec2(cx + px(2), p.y + h - thumb_h / 2), hex(0x1d1d21), px(2));
+    dl->AddRectFilled(ImVec2(cx - px(2), p.y + thumb_h / 2), ImVec2(cx + px(2), p.y + h - thumb_h / 2), hex(kMeterOff), px(2));
     dl->AddRectFilled(ImVec2(cx - px(2), ty), ImVec2(cx + px(2), p.y + h - thumb_h / 2), hex(color, 0.55f), px(2));
     // unity mark
     dl->AddLine(ImVec2(p.x, unity_y), ImVec2(p.x + px(6), unity_y), hex(kText, 0.85f), 1.5f);
@@ -137,7 +137,7 @@ bool fader(const char* id, float* db, float h, unsigned color) {
     dl->AddRectFilled(ImVec2(cx - thumb_w / 2, ty - thumb_h / 2), ImVec2(cx + thumb_w / 2, ty + thumb_h / 2),
                       hot ? hex(0xffffff) : hex(0xe4e4e7), px(5));
     dl->AddRect(ImVec2(cx - thumb_w / 2, ty - thumb_h / 2), ImVec2(cx + thumb_w / 2, ty + thumb_h / 2), hex(0, 0.35f), px(5));
-    dl->AddLine(ImVec2(cx - px(8), ty), ImVec2(cx + px(8), ty), hex(0x52525b), 1.5f);
+    dl->AddLine(ImVec2(cx - px(8), ty), ImVec2(cx + px(8), ty), hex(kFaint), 1.5f);
     return changed;
 }
 
@@ -177,30 +177,6 @@ bool chip(const char* label, bool selected, float min_w) {
     dl->AddRect(p, ImVec2(p.x + w, p.y + h), hex(selected ? kLine2 : kLine), px(8));
     text_at(dl, fonts.body, ImVec2(p.x + (w - ts.x) / 2, p.y + (h - ts.y) / 2), selected ? hex(kText) : hex(kDim), label);
     return pressed;
-}
-
-bool pill_tabs(const char* const* labels, int n, int* sel, float w_each) {
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float h = px(36), pad = px(3);
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    ImGui::Dummy(ImVec2(w_each * n + pad * 2, h));
-    dl->AddRectFilled(p, ImVec2(p.x + w_each * n + pad * 2, p.y + h), hex(kRaised), px(10));
-    dl->AddRect(p, ImVec2(p.x + w_each * n + pad * 2, p.y + h), hex(kLine), px(10));
-    bool changed = false;
-    for (int i = 0; i < n; i++) {
-        ImVec2 a(p.x + pad + i * w_each, p.y + pad), b(a.x + w_each, p.y + h - pad);
-        ImGui::SetCursorScreenPos(a);
-        char id[24]; std::snprintf(id, sizeof id, "##tab%d", i);
-        if (ImGui::InvisibleButton(id, ImVec2(w_each, b.y - a.y)) && *sel != i) { *sel = i; changed = true; }
-        const bool hov = ImGui::IsItemHovered(), on = *sel == i;
-        if (on) { dl->AddRectFilled(a, b, hex(kBg), px(8)); dl->AddRect(a, b, hex(kLine2), px(8)); }
-        else if (hov) dl->AddRectFilled(a, b, hex(kMuted, 0.6f), px(8));
-        ImFont* f = on ? fonts.semibold : fonts.body;
-        ImVec2 ts = text_size(f, labels[i]);
-        text_at(dl, f, ImVec2(a.x + (w_each - ts.x) / 2, a.y + (b.y - a.y - ts.y) / 2), on ? hex(kText) : hex(kDim), labels[i]);
-    }
-    ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h));
-    return changed;
 }
 
 // ---- tab icons, drawn with lines so no icon font is needed. `c` is the centre, `s` the size in pixels.
@@ -244,44 +220,60 @@ static void tab_icon(ImDrawList* dl, int kind, ImVec2 c, float s, ImU32 col) {
     }
 }
 
-bool icon_tabs(const char* const* labels, int n, int* sel, bool with_labels, float* out_w) {
+bool nav_item(const char* id, int icon, const char* label, bool active, bool collapsed, float w, const char* badge) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float h = px(36), pad = px(3), isz = px(17), gap = px(8), side = px(14);
-    std::vector<float> w(static_cast<size_t>(n));
-    float total = pad * 2;
-    for (int i = 0; i < n; i++) {
-        w[size_t(i)] = with_labels ? side * 2 + isz + gap + text_size(fonts.body, labels[i]).x : px(46);
-        total += w[size_t(i)];
-    }
-    if (out_w) *out_w = total;
+    const float h = px(36);
     ImVec2 p = ImGui::GetCursorScreenPos();
-    ImGui::Dummy(ImVec2(total, h));
-    dl->AddRectFilled(p, ImVec2(p.x + total, p.y + h), hex(kRaised), px(10));
-    dl->AddRect(p, ImVec2(p.x + total, p.y + h), hex(kLine), px(10));
-    bool changed = false;
-    float x = p.x + pad;
-    for (int i = 0; i < n; i++) {
-        ImVec2 a(x, p.y + pad), b(x + w[size_t(i)], p.y + h - pad);
-        ImGui::SetCursorScreenPos(a);
-        char id[24]; std::snprintf(id, sizeof id, "##itab%d", i);
-        if (ImGui::InvisibleButton(id, ImVec2(b.x - a.x, b.y - a.y)) && *sel != i) { *sel = i; changed = true; }
-        const bool hov = ImGui::IsItemHovered(), on = *sel == i;
-        if (hov && !with_labels) ImGui::SetTooltip("%s", labels[i]);
-        if (on) { dl->AddRectFilled(a, b, hex(kBg), px(8)); dl->AddRect(a, b, hex(kLine2), px(8)); }
-        else if (hov) dl->AddRectFilled(a, b, hex(kMuted, 0.6f), px(8));
-        const ImU32 col = on ? hex(kText) : hex(hov ? kText : kDim);
-        if (with_labels) {
-            tab_icon(dl, i, ImVec2(a.x + side + isz / 2, (a.y + b.y) / 2), isz, col);
-            ImFont* f = on ? fonts.semibold : fonts.body;
-            ImVec2 ts = text_size(f, labels[i]);
-            text_at(dl, f, ImVec2(a.x + side + isz + gap, a.y + (b.y - a.y - ts.y) / 2), col, labels[i]);
-        } else {
-            tab_icon(dl, i, ImVec2((a.x + b.x) / 2, (a.y + b.y) / 2), px(19), col);
+    const bool pressed = ImGui::InvisibleButton(id, ImVec2(w, h));
+    const bool hov = ImGui::IsItemHovered();
+    const ImVec2 q(p.x + w, p.y + h);
+    if (active) dl->AddRectFilled(p, q, hex(kSidebarActive), px(8));
+    else if (hov) dl->AddRectFilled(p, q, hex(kSidebarActive, 0.6f), px(8));
+    const ImU32 col = hex(active || hov ? kText : kDim);
+    tab_icon(dl, icon, ImVec2(collapsed ? p.x + w / 2 : p.x + px(22), p.y + h / 2), px(18), col);
+    if (!collapsed) {
+        ImFont* f = active ? fonts.semibold : fonts.body;
+        ImVec2 ts = text_size(f, label);
+        text_at(dl, f, ImVec2(p.x + px(42), p.y + (h - ts.y) / 2), col, label);
+        if (badge && badge[0]) {
+            ImVec2 bs = text_size(fonts.sm, badge);
+            const float bw = std::max(px(22), bs.x + px(12)), bh = px(20);
+            ImVec2 b0(q.x - px(10) - bw, p.y + (h - bh) / 2);
+            dl->AddRectFilled(b0, ImVec2(b0.x + bw, b0.y + bh), hex(kMuted), bh / 2);
+            text_at(dl, fonts.sm, ImVec2(b0.x + (bw - bs.x) / 2, b0.y + (bh - bs.y) / 2), hex(kDim), badge);
         }
-        x += w[size_t(i)];
+    } else if (hov) {
+        ImGui::SetTooltip("%s", label);
     }
-    ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h));
-    return changed;
+    return pressed;
+}
+
+// A square, borderless icon button used in the top bar. kind 0 = sidebar toggle, 1 = theme toggle (sun in dark mode, moon in light).
+bool icon_button(const char* id, int kind, const char* tip) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float s = px(36);
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    const bool pressed = ImGui::InvisibleButton(id, ImVec2(s, s));
+    const bool hov = ImGui::IsItemHovered();
+    if (hov) { dl->AddRectFilled(p, ImVec2(p.x + s, p.y + s), hex(kMuted, 0.7f), px(8)); if (tip) ImGui::SetTooltip("%s", tip); }
+    const ImU32 col = hex(hov ? kText : kDim);
+    const ImVec2 c(p.x + s / 2, p.y + s / 2);
+    const float r = px(8), w = px(1.6f);
+    if (kind == 0) {                                                               // a window with a left panel
+        dl->AddRect(ImVec2(c.x - r - px(1), c.y - r + px(1)), ImVec2(c.x + r + px(1), c.y + r - px(1)), col, px(3), 0, w);
+        dl->AddLine(ImVec2(c.x - r * 0.35f, c.y - r + px(1)), ImVec2(c.x - r * 0.35f, c.y + r - px(1)), col, w);
+    } else if (dark) {                                                             // sun: switch to light
+        dl->AddCircle(c, r * 0.5f, col, 20, w);
+        for (int i = 0; i < 8; i++) {
+            const float a = float(i) * 0.785398f, ca = std::cos(a), sa = std::sin(a);
+            dl->AddLine(ImVec2(c.x + ca * r * 0.8f, c.y + sa * r * 0.8f), ImVec2(c.x + ca * r * 1.1f, c.y + sa * r * 1.1f), col, w);
+        }
+    } else {                                                                       // moon: switch to dark
+        dl->PathArcTo(c, r * 0.95f, 0.9f, 5.4f, 24);
+        dl->PathArcTo(ImVec2(c.x + r * 0.45f, c.y - r * 0.2f), r * 0.75f, 5.0f, 1.1f, 20);
+        dl->PathStroke(col, ImDrawFlags_Closed, w);
+    }
+    return pressed;
 }
 
 static bool solid_button(const char* label, float w, float h, unsigned bg, unsigned bg_hover, unsigned fg) {
@@ -298,8 +290,8 @@ static bool solid_button(const char* label, float w, float h, unsigned bg, unsig
     (void)dis;
     return pressed;
 }
-bool primary_button(const char* label, float w, float h) { return solid_button(label, w, h, kText, 0xd4d4d8, kBg); }
-bool danger_button(const char* label, float w, float h) { return solid_button(label, w, h, 0xdc2626, 0xef4444, kText); }
+bool primary_button(const char* label, float w, float h) { return solid_button(label, w, h, kText, dark ? 0xd4d4d8 : 0x3f3f46, kBg); }
+bool danger_button(const char* label, float w, float h) { return solid_button(label, w, h, 0xdc2626, 0xef4444, 0xfafafa); }
 
 bool record_button(bool recording, float size, bool enabled) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -311,7 +303,7 @@ bool record_button(bool recording, float size, bool enabled) {
     const float pulse = recording ? 0.5f + 0.5f * std::sin(t * 5.f) : 0.f;
     if (recording) dl->AddCircleFilled(c, size / 2 + px(4) * pulse, hex(kAccent, 0.10f + 0.12f * pulse), 48);
     dl->AddCircle(c, size / 2 - px(1), enabled ? hex(hov || recording ? kText : kDim, 0.9f) : hex(kLine2), 48, px(2.5f));
-    const unsigned col = enabled ? kAccent : 0x4b2326;
+    const unsigned col = enabled ? kAccent : kFaint;
     if (recording) {
         const float s = size * 0.19f;
         dl->AddRectFilled(ImVec2(c.x - s, c.y - s), ImVec2(c.x + s, c.y + s), hex(col), px(5));
@@ -330,7 +322,7 @@ bool pad_button(const char* id, ImVec2 size, const char* key, const char* label,
     ImVec2 q(p.x + size.x, p.y + size.y);
     const int cr = int(color & 255), cg = int((color >> 8) & 255), cb = int((color >> 16) & 255);
     auto tint = [&](float a) { return IM_COL32(cr, cg, cb, int(a * 255)); };
-    ImU32 bg = hex(down ? 0x1f1f23 : hov ? 0x151518 : 0x0f0f12);
+    ImU32 bg = hex(down ? kMuted : hov ? kRaised : kInset);
     dl->AddRectFilled(p, q, bg, px(12));
     if (!empty) {
         if (flash > 0.f || active) dl->AddRectFilled(p, q, tint(std::max(active ? 0.16f : 0.f, flash * 0.40f)), px(12));
@@ -363,7 +355,7 @@ bool pad_button(const char* id, ImVec2 size, const char* key, const char* label,
 
 // ------------------------------------------------------------------------------------------------ cards and labels
 bool card_begin(const char* id, ImVec2 size, const char* title, const char* subtitle) {
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, hexv(0x0c0c0e));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, hexv(kCard));
     ImGui::PushStyleColor(ImGuiCol_Border, hexv(kLine));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(18), px(16)));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, px(14));

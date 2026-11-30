@@ -24,10 +24,11 @@ bool fader(const char* id, float* db, float h, unsigned color = 0xfafafa);
 bool toggle(const char* id, bool* v);
 std::string fit_text(ImFont* f, const std::string& text, float max_w);       // shortened with ... to fit a width
 bool chip(const char* label, bool selected, float min_w = 0);
-// Page tabs with an icon each (Session, Mic, Mix, Recordings, Script, Publish). With labels on wide windows; icon-only with
-// tooltips on narrow ones. Returns the total width through out_w.
-bool icon_tabs(const char* const* labels, int n, int* sel, bool with_labels, float* out_w);
-bool pill_tabs(const char* const* labels, int n, int* sel, float w_each);
+// A sidebar row: page icon (0 Session, 1 Mic, 2 Mix, 3 Recordings, 4 Script, 5 Publish) and label, `w` pixels wide. When
+// `collapsed` only the icon shows, with the label as a tooltip. `badge` is an optional count at the right.
+bool nav_item(const char* id, int icon, const char* label, bool active, bool collapsed, float w, const char* badge = nullptr);
+// A square icon button for the top bar. kind 0 = sidebar toggle, 1 = light/dark toggle.
+bool icon_button(const char* id, int kind, const char* tip);
 bool primary_button(const char* label, float w = 0, float h = 0);
 bool danger_button(const char* label, float w = 0, float h = 0);
 bool record_button(bool recording, float size, bool enabled);

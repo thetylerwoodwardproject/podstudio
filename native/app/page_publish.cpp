@@ -235,7 +235,7 @@ void App::page_publish(ImVec2 avail) {
             ImGui::Dummy(ImVec2(0, px(6)));
             if (ImGui::Button("Disconnect", ImVec2(px(120), px(34)))) { credstore::clear(); buzz_token_.clear(); buzz_connected_ = false; buzz_podcasts_.clear(); buzz_status_.clear(); }
         }
-        if (!error.empty() && !buzz_connected_) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(0xfca5a5)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
+        if (!error.empty() && !buzz_connected_) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kErrText)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
     }
     ui::card_end();
     ImGui::Dummy(ImVec2(0, px(2)));
@@ -264,7 +264,7 @@ void App::page_publish(ImVec2 avail) {
                 ui::label_dim(b);
                 if (w != h) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kWarn)); ui::label_dim("It isn't square. Podcast apps crop to a square."); ImGui::PopStyleColor(); }
                 else if (w < 1400 || w > 3000) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kWarn)); ui::label_dim("Apps want 1400 to 3000 px."); ImGui::PopStyleColor(); }
-                else { ImGui::PushStyleColor(ImGuiCol_Text, hexv(0x86efac)); ui::label_dim("Good size."); ImGui::PopStyleColor(); }
+                else { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kOkText)); ui::label_dim("Good size."); ImGui::PopStyleColor(); }
             } else ui::label_dim("Couldn't read the image size.");
         } else ui::label_dim("Optional. Uploaded only when it changes.");
     }
@@ -286,7 +286,7 @@ void App::page_publish(ImVec2 avail) {
                 if (busy) ImGui::BeginDisabled();
                 if (ui::danger_button("Publish...", px(130), px(40))) buzz_confirm_publish_ = true;
                 if (busy) ImGui::EndDisabled();
-            } else { ImGui::AlignTextToFramePadding(); ImGui::PushStyleColor(ImGuiCol_Text, hexv(0x86efac)); ui::label_dim("Public"); ImGui::PopStyleColor(); }
+            } else { ImGui::AlignTextToFramePadding(); ImGui::PushStyleColor(ImGuiCol_Text, hexv(kOkText)); ui::label_dim("Public"); ImGui::PopStyleColor(); }
         }
         ImGui::Dummy(ImVec2(0, px(6)));
         if (!have_mp3) ui::label_dim("Export an MP3 on the Mix tab first.");
@@ -301,7 +301,7 @@ void App::page_publish(ImVec2 avail) {
             else { float x = std::fmod(t * 0.7f, 1.4f) - 0.2f; dl->AddRectFilled(ImVec2(p.x + w * std::max(0.f, x), p.y + px(4)), ImVec2(p.x + w * std::min(1.f, x + 0.25f), p.y + px(9)), hex(kText), px(2)); }
             ImGui::Dummy(ImVec2(0, px(14)));
         } else {
-            if (!error.empty() && buzz_connected_) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(0xfca5a5)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
+            if (!error.empty() && buzz_connected_) { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kErrText)); ImGui::TextWrapped("%s", error.c_str()); ImGui::PopStyleColor(); }
             else if (!status.empty() && status != "Connected.") ui::label_dim(status.c_str());
             for (auto& n : chapter_notes_) ui::label_dim(n.c_str());
         }

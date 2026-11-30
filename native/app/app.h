@@ -44,6 +44,8 @@ public:
     // test hooks for screenshots: jump to a page / open a popup
     void debug_set_page(int p) { page_ = Page(p); }
     void debug_select_session(int i);
+    void debug_set_theme(bool use_dark);                 // --theme light|dark (not saved)
+    void debug_set_sidebar(bool collapsed) { sidebar_collapsed_ = collapsed; }   // --sidebar collapsed|open (not saved)
 
 private:
     // ---- sessions
@@ -72,7 +74,11 @@ private:
     void render_async();
     void export_mp3_async();
     // ---- ui
-    void header(ImVec2 display);
+    void sidebar(float w, float h, bool compact);
+    void topbar(float x0, float w, float h);
+    void record_control(ImVec2 pos, float w, float h, bool compact);
+    void load_settings();
+    void save_settings();
     void page_session(ImVec2 avail);
     void page_mic(ImVec2 avail);
     void page_mix(ImVec2 avail);
@@ -110,6 +116,7 @@ public:
     std::string root_;
     Page page_ = kSession;
     bool quit_ = false;
+    bool sidebar_collapsed_ = false;                      // saved in settings.txt; narrow windows also fold it
 
     // input
     std::vector<InputInfo> inputs_;
