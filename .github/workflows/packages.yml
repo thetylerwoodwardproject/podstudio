@@ -112,7 +112,7 @@ jobs:
   native-macos:
     # The Mac port, in steps (see docs/plans/macos.md). So far: the core and engine tests run on Apple silicon (M0), and the app
     # starts, draws every screen offscreen and is wrapped into an ad-hoc signed PodStudio.app (M1).
-    runs-on: macos-latest      # Apple silicon. macos-14 was retired ("configuration is not supported")
+    runs-on: macos-15          # Apple silicon. macos-latest is now macos-26, a scarce pool where jobs got cancelled with "not acquired by Runner". macos-14 was retired.
     steps:
       - uses: actions/checkout@v4
       - name: Python for the reference data and the screenshot check
