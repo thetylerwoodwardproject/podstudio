@@ -21,7 +21,7 @@ foreach ($page in $Pages) {
   if ($p.HasExited) { Write-Host "page ${page}: exited early with code $($p.ExitCode)"; continue }
   try {
     $h = $p.MainWindowHandle
-    [Win]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, 0, 0, 0x0041) | Out-Null      # move to 0,0, keep size, show
+    [Win]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, 1024, 700, 0x0040) | Out-Null   # top left, sized to fit the runner's screen (the page keeps the sidebar open from 1000 px), show
     [Win]::SetForegroundWindow($h) | Out-Null
     Start-Sleep -Seconds 1
     $r = New-Object Win+RECT

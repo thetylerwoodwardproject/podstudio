@@ -23,6 +23,12 @@ extern unsigned kErrText;                                            // error me
 extern unsigned kInfoBg, kInfoBgHover, kInfoLine, kInfoText, kInfoAccent, kInfoPillText;   // update banner and update pill
 
 extern bool dark;                                                    // which set is active
+// Pastel accents (pad pink, mic cyan, ...) are picked for a dark surface. On the light theme they wash out, so darken them.
+inline unsigned accent(unsigned rgb) {
+    if (dark) return rgb;
+    auto k = [](unsigned c) { return unsigned(float(c) * 0.72f); };
+    return (k((rgb >> 16) & 255) << 16) | (k((rgb >> 8) & 255) << 8) | k(rgb & 255);
+}
 void apply(bool use_dark);                                           // switches the tokens and rebuilds the ImGui colours
 
 struct Fonts {

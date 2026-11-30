@@ -28,6 +28,7 @@ constexpr unsigned kHpfColor = 0xa1a1aa, kGateColor = 0x4fd8eb, kCompColor = 0xf
 
 // A stage in the chain: a dot (filled when on), the name (struck through when off). Returns true when clicked.
 bool stage_button(const char* label, unsigned color, bool on) {
+    color = accent(color);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 ts = ui::text_size(fonts.semibold, label);
     const float h = px(34), w = ts.x + px(46);
@@ -108,7 +109,7 @@ void App::page_mic(ImVec2 avail) {
     auto block_header = [&](const char* title, unsigned color, const char* block, float w) {
         ImVec2 p = ImGui::GetCursorScreenPos();
         ImDrawList* d = ImGui::GetWindowDrawList();
-        d->AddCircleFilled(ImVec2(p.x + px(5), p.y + px(11)), px(4), hex(color), 16);
+        d->AddCircleFilled(ImVec2(p.x + px(5), p.y + px(11)), px(4), hex(accent(color)), 16);
         ui::text_at(d, fonts.semibold, ImVec2(p.x + px(18), p.y + (px(22) - ui::text_size(fonts.semibold, title).y) / 2), hex(kText), title);
         const std::string key = std::string(block) + "_on";
         bool on = get_flag(key.c_str());
@@ -149,7 +150,11 @@ void App::page_mic(ImVec2 avail) {
             if (stage_button(s.name, s.color, st_on)) set_stage(s.block, !st_on);
         }
         if (!ok) ImGui::EndDisabled();
-        ImGui::SameLine(0, px(14)); ImGui::AlignTextToFramePadding(); ui::label_dim("Click a stage to turn it on or off.");
+        {                                                       // the hint only shows when it fits beside the chain
+            const char* hint = "Click a stage to turn it on or off.";
+            const float room = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - px(18) - ImGui::GetItemRectMax().x - px(14);
+            if (room >= ui::text_size(fonts.body, hint).x) { ImGui::SameLine(0, px(14)); ImGui::AlignTextToFramePadding(); ui::label_dim(hint); }
+        }
 
         ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + px(62)));
         ImGui::AlignTextToFramePadding(); ui::label_dim("Mic level");
@@ -172,7 +177,7 @@ void App::page_mic(ImVec2 avail) {
             if (ui::card_begin(b.key, ImVec2(w3, px(190)), b.title, b.sub)) {
                 float v = mic_vals_.count(b.key) ? mic_vals_[b.key] : 50.f;
                 char big[16]; std::snprintf(big, sizeof big, "%.0f", double(v));
-                ImGui::PushFont(fonts.mono_big); ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(hex(b.color)));
+                ImGui::PushFont(fonts.mono_big); ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(hex(accent(b.color))));
                 ImGui::TextUnformatted(big);
                 ImGui::PopStyleColor(); ImGui::PopFont();
                 if (!ok) ImGui::BeginDisabled();
@@ -241,7 +246,7 @@ void App::page_mic(ImVec2 avail) {
                                            : curves::gate_out_db(in, get_val("gate", "threshold"), get_val("gate", "range")));
                 }
                 ImGui::SetCursorScreenPos(ImVec2(top.x, top.y + px(8)));
-                ui::transfer_curve(ImVec2(cw, px(190)), s.color, out, get_val(s.block, "threshold"));
+                ui::transfer_curve(ImVec2(cw, px(190)), accent(s.color), out, get_val(s.block, "threshold"));
                 ImGui::SetCursorScreenPos(ImVec2(top.x + cw + px(16), top.y + px(4)));
                 const float sx = top.x + cw + px(16);
                 for (size_t k = 0; k < s.n; k++) { ImGui::SetCursorScreenPos(ImVec2(sx, ImGui::GetCursorScreenPos().y)); field_row(s.f[k], sw, on); }

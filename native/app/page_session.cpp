@@ -104,9 +104,9 @@ void App::page_session(ImVec2 avail) {
         ImVec2 start = ImGui::GetCursorScreenPos();
         float mic = float(proj_.mic_db), hk = float(proj_.hotkeys_db);
         ImGui::SetCursorScreenPos(start);
-        strip("Mic", 0x4fd8eb, mic_m_, &mic, true, meter_h, "", col_w);
+        strip("Mic", accent(0x4fd8eb), mic_m_, &mic, true, meter_h, "", col_w);
         ImGui::SetCursorScreenPos(ImVec2(start.x + col_w, start.y));
-        strip("Hotkeys", 0xb48bff, hk_m_, &hk, true, meter_h, "", col_w);
+        strip("Hotkeys", accent(0xb48bff), hk_m_, &hk, true, meter_h, "", col_w);
         ImGui::SetCursorScreenPos(ImVec2(start.x + col_w * 2, start.y));
         // Master: a real loudness meter. Click it to switch between LUFS (momentary, K-weighted) and dBFS (peak).
         {

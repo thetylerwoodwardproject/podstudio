@@ -504,8 +504,8 @@ void tone_curve(ImVec2 size, const std::vector<float>& gains_db, float bottom_hz
         ImVec2 ts = text_size(fonts.sm, t);
         text_at(dl, fonts.sm, ImVec2(r.a.x - px(6) - ts.x, gy(float(g)) - ts.y / 2), hex(kFaint), t);
     }
-    if (bottom_hz > 0.f) dl->AddLine(ImVec2(fx(bottom_hz), r.a.y), ImVec2(fx(bottom_hz), r.b.y), hex(0xff7ad9, 0.5f), 1.f);
-    if (exciter_hz > 0.f) dl->AddLine(ImVec2(fx(exciter_hz), r.a.y), ImVec2(fx(exciter_hz), r.b.y), hex(0xb48bff, 0.5f), 1.f);
+    if (bottom_hz > 0.f) dl->AddLine(ImVec2(fx(bottom_hz), r.a.y), ImVec2(fx(bottom_hz), r.b.y), hex(accent(0xff7ad9), 0.5f), 1.f);
+    if (exciter_hz > 0.f) dl->AddLine(ImVec2(fx(exciter_hz), r.a.y), ImVec2(fx(exciter_hz), r.b.y), hex(accent(0xb48bff), 0.5f), 1.f);
     const size_t n = gains_db.size();
     if (n < 2) return;
     std::vector<ImVec2> pts(n);
