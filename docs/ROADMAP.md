@@ -33,6 +33,10 @@ Bring the native app to Debian and Ubuntu (and relatives such as Mint and Pop!_O
 - **Re-take tone:** add a 1 kHz tone to the recording as a marker for a re-take, so it's easy to find when editing.
 - **More podcast hosts:** publish to rss.com and transistor.fm as well as Buzzsprout.
 
+### Transcription
+
+Local transcription with Whisper, off by default. Turn it on, pick a model from small up to turbo, and PodStudio downloads it and transcribes each episode while it masters it. The transcript comes out as txt, srt and vtt, and you can edit it inside the app. It uses the C++ port, [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing leaves your computer except the model download. See the [plan](plans/transcription.md).
+
 ### Script and prompter
 
 - **Hotkeys beside the script:** show the hotkey pads along the side of the script/prompter view.
