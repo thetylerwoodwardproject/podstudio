@@ -1,4 +1,5 @@
 // Engine tests that need no sound card: recording from the demo input, the pad mixer, ducking and the peak calculation.
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -22,10 +23,18 @@ int main(int argc, char** argv) {
     CHECK(e.mic_peak_db() > e.mic_rms_db() - 0.01f, "peak is never below rms");
 
     // fader applies to the meter only
-    float before = e.mic_peak_db();
+    // The demo voice is gated (syllables, and phrases with silent stretches), so one reading can land in any phase.
+    // Compare the loudest reading over a window longer than a phrase cycle instead.
+    auto loudest = [&] {
+        float m = -200.f;
+        for (int i = 0; i < 75; i++) { m = std::max(m, e.mic_peak_db()); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+        return m;
+    };
+    const float before = loudest();
     e.set_mic_fader_db(-12.f);
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    CHECK(e.mic_peak_db() < before - 6.f || before < -60.f, "fader -12 dB moved the meter %.1f -> %.1f", before, e.mic_peak_db());
+    const float after = loudest();
+    CHECK(after < before - 6.f || before < -60.f, "fader -12 dB moved the meter %.1f -> %.1f", before, after);
     e.set_mic_fader_db(0.f);
 
     // ---- live loudness (LUFS-M): follows the mic fader, and hotkeys add to it
