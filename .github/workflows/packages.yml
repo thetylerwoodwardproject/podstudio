@@ -111,7 +111,7 @@ jobs:
 
   native-macos:
     # The Mac port, in steps (see docs/plans/macos.md). So far this proves the platform-neutral core and the audio engine run on Apple silicon.
-    runs-on: macos-14
+    runs-on: macos-latest      # Apple silicon. macos-14 was retired ("configuration is not supported")
     steps:
       - uses: actions/checkout@v4
       - name: Python for the reference data

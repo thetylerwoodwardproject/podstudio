@@ -8,7 +8,7 @@ PodStudio runs on Windows only. The roadmap's next item is a Mac version for M-s
 
 The code is in better shape than it sounds. `native/core/` (loudness, limiter, ducking, project files, the PodMic protocol, the updater logic) has no OS code, and the four core tests plus the audio engine already compile anywhere. miniaudio picks CoreAudio on its own off Windows. What's missing is a Mac layer behind interfaces the app already has: a window and graphics backend, dialogs and process helpers, Keychain, an HTTP client, an MP3 encoder, and USB control of the mic.
 
-One constraint shapes everything. Claude works in a Linux container that can't build or run macOS. So every Mac build and test runs on GitHub's `macos-14` (arm64) runners, and you test the result on your own Mac. Each milestone ends in something CI can prove, and hardware-only items are marked for you.
+One constraint shapes everything. Claude works in a Linux container that can't build or run macOS. So every Mac build and test runs on a GitHub Apple silicon runner (macos-latest), and you test the result on your own Mac. Each milestone ends in something CI can prove, and hardware-only items are marked for you.
 
 ## Decisions
 
