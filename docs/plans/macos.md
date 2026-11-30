@@ -1,10 +1,10 @@
 # macOS port plan (Apple silicon)
 
-Status: M0 is in progress. The rest is planned. This is the plan agreed before the work started, and the sections below get ticked off as each milestone lands.
+Status: M0 is proven on a Mac runner. M1 is written and waiting on its first Mac build. The rest is planned. This is the plan agreed before the work started, and the sections below get ticked off as each milestone lands.
 
 ## Context
 
-PodStudio runs on Windows only. The roadmap's next item is a Mac version for M-series chips. The redesign is on `dev` and waiting on Windows testing, so the Mac work builds on that interface.
+PodStudio runs on Windows only. The roadmap's next item is a Mac version for M-series chips. The redesign is on `main` (not in a release yet), so the Mac work builds on that interface.
 
 The code is in better shape than it sounds. `native/core/` (loudness, limiter, ducking, project files, the PodMic protocol, the updater logic) has no OS code, and the four core tests plus the audio engine already compile anywhere. miniaudio picks CoreAudio on its own off Windows. What's missing is a Mac layer behind interfaces the app already has: a window and graphics backend, dialogs and process helpers, Keychain, an HTTP client, an MP3 encoder, and USB control of the mic.
 
@@ -38,7 +38,7 @@ Defaults I picked, easy to change. macOS 12 or later. Apple silicon only (no Int
 
 ## Milestones
 
-Each one is its own PR into `dev`, as with the redesign. Sizes are relative (S, M, L).
+Each one is its own PR into the `macos` branch, as the redesign went through `dev`. When you're happy with the Mac version, `macos` is merged into `main` in one go. Sizes are relative (S, M, L).
 
 ### M0. CMake and a cheap macOS CI job (S)
 - Restructure `native/CMakeLists.txt`. Add a `native-macos` job to `.github/workflows/packages.yml` (macos-14, Ninja, a python venv for the reference data). The Windows job is untouched.
