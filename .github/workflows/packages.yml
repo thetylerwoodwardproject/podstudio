@@ -5,7 +5,7 @@ name: Build Windows app
 on:
   push:
     tags: ['v*']
-    branches: ['claude/great-darwin-ko99r5', 'claude/adoring-euler-xyf1pe', 'dev']
+    branches: ['main', 'macos', 'claude/great-darwin-ko99r5', 'claude/adoring-euler-xyf1pe']
   workflow_dispatch:
 
 permissions:

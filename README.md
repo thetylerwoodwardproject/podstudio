@@ -7,14 +7,14 @@
 **A recording console for the RØDE PodMic USB.**<br>
 Record, add hotkey sounds, clean up the noise, export a podcast master, and send it to Buzzsprout.
 
-![Status](https://img.shields.io/badge/status-windows%20released%20%C2%B7%20redesign%20on%20dev-f59e0b?style=flat-square)
+![Status](https://img.shields.io/badge/status-windows%20released%20%C2%B7%20redesign%20unreleased-f59e0b?style=flat-square)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-3b82f6?style=flat-square)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-a1a1aa?style=flat-square)
-[![Build (dev)](https://img.shields.io/github/actions/workflow/status/thetylerwoodwardproject/podstudio/packages.yml?branch=dev&style=flat-square&label=build%20%28dev%29)](https://github.com/thetylerwoodwardproject/podstudio/actions/workflows/packages.yml?query=branch%3Adev)
+[![Build](https://img.shields.io/github/actions/workflow/status/thetylerwoodwardproject/podstudio/packages.yml?branch=main&style=flat-square&label=build)](https://github.com/thetylerwoodwardproject/podstudio/actions/workflows/packages.yml?query=branch%3Amain)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-22c55e?style=flat-square)](LICENSE)
 
 [Download](#download) ·
-[Try the dev build](#try-the-dev-build) ·
+[Try the latest build](#try-the-latest-build) ·
 [Features](#features) ·
 [Roadmap](#roadmap) ·
 [Docs](#documentation)
@@ -25,10 +25,10 @@ Record, add hotkey sounds, clean up the noise, export a podcast master, and send
 
 > [!NOTE]
 > **Unofficial.** Not affiliated with or endorsed by RØDE Microphones. Works with the PodMic USB only.
-> The large images on this page are the design [mockup](docs/mockup). The new interface on `dev` is built to match them.
+> The large images on this page are the design [mockup](docs/mockup). The new interface is built to match them.
 
 > [!IMPORTANT]
-> **The redesign lives on the `dev` branch.** The released app still has the older interface. The new one (sidebar, light and dark themes, a rebuilt Session and Mic screen, re-mastering old recordings) is being tested on Windows before it goes to `main`. See [Try the dev build](#try-the-dev-build).
+> **The redesign is in the code but not in a release yet.** The released app still has the older interface. The new one (sidebar, light and dark themes, a rebuilt Session and Mic screen, re-mastering old recordings) is on `main`, and you can try it from the latest build. See [Try the latest build](#try-the-latest-build).
 
 ## Download
 
@@ -36,11 +36,11 @@ Record, add hotkey sounds, clean up the noise, export a podcast master, and send
 
 Windows today. Download the `setup.exe` and run it, or take the portable zip if you'd rather not install anything. If Windows warns that it's unsigned, choose *More info*, then *Run anyway*. macOS and Linux come after the redesign (see the [roadmap](#roadmap)).
 
-## Try the dev build
+## Try the latest build
 
-Every push to `dev` builds a Windows installer and a portable zip.
+Every push to `main` builds a Windows installer and a portable zip.
 
-1. Open the [latest `dev` build](https://github.com/thetylerwoodwardproject/podstudio/actions/workflows/packages.yml?query=branch%3Adev) and pick the newest run with a green tick.
+1. Open the [latest build](https://github.com/thetylerwoodwardproject/podstudio/actions/workflows/packages.yml?query=branch%3Amain) and pick the newest run with a green tick.
 2. Download the **`native-windows`** artifact at the bottom of the page. You need to be signed in to GitHub. It also holds screenshots of each screen.
 3. Unzip it and run the setup, or use the portable zip. Windows will warn that it's unsigned, same as above.
 
@@ -68,7 +68,7 @@ Every push to `dev` builds a Windows installer and a portable zip.
 | 📤 **Publish** | Plays back with chapters, and uploads a private draft to Buzzsprout. |
 | 🎛️ **Mic control** | Controls the mic's on-board processing. |
 
-**New on `dev`**
+**New since the last release**
 
 - A left sidebar with your recent sessions, and a top bar with the mic status. It folds to icons on narrow windows.
 - Light, dark, or follow Windows.
@@ -93,8 +93,8 @@ Every push to `dev` builds a Windows installer and a portable zip.
 
 | | |
 |---|---|
-| **Now** | Testing the redesign on `dev`. Once it checks out on Windows it goes to `main` and out in a release. |
-| **Next** | **macOS** (Apple silicon): Metal, CoreAudio, IOKit, Keychain, a signed and notarized `.dmg`. Then **Linux** as a `.deb` for Debian and Ubuntu (and Mint, Pop!_OS). |
+| **Now** | **macOS** is being built, in steps (see the [plan](docs/plans/macos.md)). The redesign is on `main` and waiting for a release. |
+| **Next** | **Linux** as a `.deb` for Debian and Ubuntu (and Mint, Pop!_OS). |
 | **Later** | **Local transcription with Whisper**, off by default, with txt, srt and vtt export, an in-app editor, and a warning before it replaces a transcript your podcast host already has. Also a re-take tone marker, more podcast hosts (rss.com, transistor.fm), hotkeys beside the script, and a prompter that follows what you say. |
 
 Full roadmap: [`docs/ROADMAP.md`](docs/ROADMAP.md).
