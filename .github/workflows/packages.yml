@@ -77,11 +77,13 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          if (Test-Path shots\page0.jpg) {
-            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("shots\page0.jpg"))
-            Write-Host "SCREENSHOT-BEGIN page0 $($b64.Length)"
-            for ($i = 0; $i -lt $b64.Length; $i += 2000) { Write-Host $b64.Substring($i, [Math]::Min(2000, $b64.Length - $i)) }
-            Write-Host "SCREENSHOT-END page0"
+          foreach ($n in @("page0-dark-open", "page1-dark-open", "page0-light-open", "page1-light-open", "page0-dark-collapsed")) {
+            if (Test-Path "shots\$n.jpg") {
+              $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("shots\$n.jpg"))
+              Write-Host "SCREENSHOT-BEGIN $n $($b64.Length)"
+              for ($i = 0; $i -lt $b64.Length; $i += 2000) { Write-Host $b64.Substring($i, [Math]::Min(2000, $b64.Length - $i)) }
+              Write-Host "SCREENSHOT-END $n"
+            }
           }
       - name: Publish to the GitHub release (on a version tag, or a push whose commit message contains [release])
         if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
