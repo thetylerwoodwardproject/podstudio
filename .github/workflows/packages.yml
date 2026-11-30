@@ -136,10 +136,13 @@ jobs:
           cd native/build
           ctest --output-on-failure
       - name: Build the app
-        run: cmake --build native/build --parallel "$(sysctl -n hw.ncpu)" --target PodStudio
+        id: build_app
+        # -k keeps going after an error, so one run shows every compile error instead of only the first
+        run: cmake --build native/build --parallel "$(sysctl -n hw.ncpu)" --target PodStudio -- -k
       - name: Screenshots (the app draws each screen offscreen)
         run: PYTHON="$PWD/.venv/bin/python" ./native/tools/ci-screenshots.sh native/build/PodStudio "$PWD/shots"
       - name: App bundle (ad-hoc signed)
+        if: ${{ !cancelled() && steps.build_app.outcome == 'success' }}      # even if the screenshots failed, so there is an app to try
         run: ./native/tools/make-app-bundle.sh native/build/PodStudio "${{ steps.ver.outputs.version }}" "${{ steps.ver.outputs.revision }}" "$PWD/dist"
       - uses: actions/upload-artifact@v4
         if: always()
