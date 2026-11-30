@@ -80,7 +80,7 @@ void App::page_script(ImVec2 avail) {
         ImGui::PopStyleVar(2); ImGui::PopStyleColor(); ImGui::PopFont();
         if (script_.empty()) {
             ImVec2 p = ImGui::GetItemRectMin();
-            ImGui::GetWindowDrawList()->AddText(fonts.body, fonts.body->FontSize, ImVec2(p.x + px(23), p.y + px(19)), hex(kFaint),
+            ImGui::GetWindowDrawList()->AddText(fonts.body, ui::font_px(fonts.body), ImVec2(p.x + px(23), p.y + px(19)), hex(kFaint),
                                                  "Write or paste your script, notes or outline here.");
         }
     } else {

@@ -33,8 +33,12 @@ ImVec2 text_size(ImFont* f, const char* t) {
     return s;
 }
 
+// The size ImGui itself draws this font at. The fonts are baked at size * raster_scale and shown at io.FontGlobalScale (see
+// theme::setup), so text drawn straight onto a draw list must apply that scale too, or on a retina Mac it comes out twice as big.
+float font_px(ImFont* f) { return f->FontSize * f->Scale * ImGui::GetIO().FontGlobalScale; }
+
 void text_at(ImDrawList* dl, ImFont* f, ImVec2 p, ImU32 col, const char* t) {
-    dl->AddText(f, f->FontSize, p, col, t);
+    dl->AddText(f, font_px(f), p, col, t);
 }
 
 void MeterState::update(float db, float dt) {

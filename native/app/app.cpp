@@ -871,7 +871,7 @@ void App::about_popup() {
         };
         for (auto& c : credits) {                                            // one line each: what, then who
             ImVec2 p = ImGui::GetCursorScreenPos();
-            ImGui::GetWindowDrawList()->AddText(fonts.sm, fonts.sm->FontSize, p, hex(kDim), c[0]);
+            ImGui::GetWindowDrawList()->AddText(fonts.sm, ui::font_px(fonts.sm), p, hex(kDim), c[0]);
             ImGui::SetCursorScreenPos(ImVec2(p.x + px(190), p.y - px(1)));
             ImGui::TextUnformatted(c[1]);
             ImGui::Dummy(ImVec2(0, px(1)));
