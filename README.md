@@ -95,7 +95,7 @@ Every push to `main` builds a Windows installer and a portable zip.
 |---|---|
 | **Now** | **macOS** is being built, in steps (see the [plan](docs/plans/macos.md)). The redesign is on `main` and waiting for a release. |
 | **Next** | **Linux** as a `.deb` for Debian and Ubuntu (and Mint, Pop!_OS). |
-| **Later** | **Local transcription with Whisper**, off by default, with txt, srt and vtt export, an in-app editor, and a warning before it replaces a transcript your podcast host already has. Also a re-take tone marker, more podcast hosts (rss.com, transistor.fm), hotkeys beside the script, and a prompter that follows what you say. |
+| **Later** | **Local transcription with Whisper**, off by default, with txt, srt and vtt export, an in-app editor, and a warning before it replaces a transcript your podcast host already has. Also hotkey sets (copy pads between sessions, plus a default set every new session starts with), a re-take tone marker, more podcast hosts (rss.com, transistor.fm), hotkeys beside the script, and a prompter that follows what you say. |
 
 Full roadmap: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
