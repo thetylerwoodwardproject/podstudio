@@ -193,13 +193,13 @@ void App::page_session(ImVec2 avail) {
             const float bs = px(96);
             ImGui::SetCursorScreenPos(ImVec2(cx - bs / 2, y0 + px(72)));
             if (ui::record_button(rec, bs, engine_.input_open() && !busy)) { rec ? stop_record() : start_record(); }
-            // "Record  Ctrl R"
+            // "Record  Ctrl R" (Cmd R on a Mac)
             const char* lbl = rec ? "Stop" : "Record";
             const ImVec2 ls = ui::text_size(fonts.body, lbl);
-            const float kw1 = ui::text_size(fonts.sm, "Ctrl").x + px(14), kw2 = ui::text_size(fonts.sm, "R").x + px(14);
+            const float kw1 = ui::text_size(fonts.sm, platform::shortcut_key()).x + px(14), kw2 = ui::text_size(fonts.sm, "R").x + px(14);
             const float rw = ls.x + px(8) + kw1 + px(4) + kw2, rx = cx - rw / 2, ry = y0 + px(72) + bs + px(14);
             ui::text_at(dl, fonts.body, ImVec2(rx, ry + px(11) - ls.y / 2), hex(kDim), lbl);
-            ui::kbd(ImVec2(rx + ls.x + px(8), ry), "Ctrl");
+            ui::kbd(ImVec2(rx + ls.x + px(8), ry), platform::shortcut_key());
             ui::kbd(ImVec2(rx + ls.x + px(8) + kw1 + px(4), ry), "R");
             if (rec && engine_.rec_overflowed()) {
                 const char* w = "Disk is too slow: some audio was dropped.";

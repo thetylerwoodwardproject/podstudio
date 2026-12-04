@@ -52,7 +52,7 @@ void App::page_mix(ImVec2 avail) {
         }
         ImGui::Dummy(ImVec2(0, px(10)));
         if (have_dfn) ui::label_dim("DeepFilterNet found. About 10x faster than real time.");
-        else { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kWarn)); ui::label_dim("deep-filter.exe not found next to PodStudio, so noise reduction is off."); ImGui::PopStyleColor(); }
+        else { ImGui::PushStyleColor(ImGuiCol_Text, hexv(kWarn)); ui::label_dim((std::string(platform::denoise_binary()) + " not found next to PodStudio, so noise reduction is off.").c_str()); ImGui::PopStyleColor(); }
     }
     ui::card_end();
 

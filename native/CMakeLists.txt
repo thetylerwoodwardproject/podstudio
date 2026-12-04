@@ -110,13 +110,20 @@ if(PODSTUDIO_BUILD_APP AND (WIN32 OR APPLE))
     target_link_libraries(imgui_mac PUBLIC imgui_lib)
     target_include_directories(imgui_mac PUBLIC ${imgui_SOURCE_DIR}/backends)
     target_compile_options(imgui_mac PRIVATE -fobjc-arc)
-    # Until the later milestones land, the Mac versions of the credential store, HTTP, MP3 and mic control are placeholders.
-    add_executable(PodStudio ${APP_SOURCES} app/platform_macos.mm app/stubs_macos.cpp app/main_macos.mm)
-    set_source_files_properties(app/platform_macos.mm app/main_macos.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-    target_link_libraries(PodStudio PRIVATE imgui_mac
-      "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore" "-framework GameController"
+    # MP3 and mic control are still placeholders (stubs_macos.cpp) until their milestones.
+    set(MAC_PLATFORM_SOURCES app/platform_macos.mm app/cred_macos.mm app/http_macos.mm)
+    add_executable(PodStudio ${APP_SOURCES} ${MAC_PLATFORM_SOURCES} app/stubs_macos.cpp app/main_macos.mm)
+    set_source_files_properties(${MAC_PLATFORM_SOURCES} app/main_macos.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    set(MAC_SYSTEM_LIBS "-framework Cocoa" "-framework Security" "-framework UniformTypeIdentifiers" "-framework Foundation")
+    target_link_libraries(PodStudio PRIVATE imgui_mac ${MAC_SYSTEM_LIBS}
+      "-framework Metal" "-framework MetalKit" "-framework QuartzCore" "-framework GameController"
       "-framework Carbon" "-framework ImageIO" "-framework CoreGraphics" "-framework CoreAudio" "-framework AudioToolbox"
       "-framework CoreFoundation")
+    # The platform layer on its own: running programs, the Keychain, HTTP, and "no mic" failing cleanly.
+    add_executable(mac_tests tests/mac_tests.cpp ${MAC_PLATFORM_SOURCES} app/stubs_macos.cpp)
+    target_link_libraries(mac_tests PRIVATE pscore ${MAC_SYSTEM_LIBS})
+    target_include_directories(mac_tests PRIVATE ${miniaudio_SOURCE_DIR})
+    add_test(NAME mac_tests COMMAND mac_tests)
   endif()
   foreach(t PodStudio)
     if(TARGET ${t})

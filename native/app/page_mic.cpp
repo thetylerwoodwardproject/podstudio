@@ -4,6 +4,7 @@
 
 #include "../core/curves.h"
 #include "app.h"
+#include "platform.h"
 #include "theme.h"
 
 using namespace theme;
@@ -271,7 +272,7 @@ void App::page_mic(ImVec2 avail) {
 
     // ---- input + headphones
     const float row1 = px(268);
-    if (ui::card_begin("##input", ImVec2(colw, row1), "Input", "Gain is the mic's own preamp, the same control as Windows' Sound settings.")) {
+    if (ui::card_begin("##input", ImVec2(colw, row1), "Input", (std::string("Gain is the mic's own preamp, the same control as ") + platform::sound_settings_name() + ".").c_str())) {
         const float cw = colw - px(36);
         ImGui::Dummy(ImVec2(0, px(4)));
         if (gain_ok_ && have_cur_input_) {
@@ -284,7 +285,7 @@ void App::page_mic(ImVec2 avail) {
         } else {
             ImGui::TextUnformatted("Input gain");
             ImGui::PushStyleColor(ImGuiCol_Text, hexv(kDim)); ImGui::PushTextWrapPos(0);
-            ImGui::TextUnformatted("Not available: the mic isn't connected, or Windows doesn't expose a gain control for it.");
+            ImGui::TextUnformatted((std::string("Not available: the mic isn't connected, or ") + (platform::app_kind()[0] == 'M' ? "macOS" : "Windows") + " doesn't expose a gain control for it.").c_str());
             ImGui::PopTextWrapPos(); ImGui::PopStyleColor();
             ImGui::Dummy(ImVec2(0, px(10)));
         }
