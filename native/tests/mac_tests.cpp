@@ -1,5 +1,5 @@
 // The Mac platform layer: running programs, the Keychain, HTTP over NSURLSession, and "no mic" failing cleanly. The HTTP checks
-// talk to github.com and api.buzzsprout.com, so they need a network, like the Windows tests of the same layer.
+// talk to github.com and www.buzzsprout.com, so they need a network, like the Windows tests of the same layer.
 #include <chrono>
 #include <cstdio>
 #include <string>
@@ -63,7 +63,7 @@ int main() {
     {
         auto http = make_http();
         {
-            HttpRequest r; r.url = "https://api.buzzsprout.com/api/podcasts.json"; r.timeout_seconds = 30;
+            HttpRequest r; r.url = "https://www.buzzsprout.com/api/podcasts.json"; r.timeout_seconds = 30;
             r.headers = {{"Authorization", "Token token=not-a-real-token"}, {"User-Agent", "PodStudio-tests"}};
             HttpResponse a = http->send(r);
             CHECK(a.error.empty() && (a.status == 401 || a.status == 403), "a fake token is refused: status %d, error '%s'", a.status, a.error.c_str());
@@ -95,7 +95,7 @@ int main() {
             CHECK(a.status == 0 && !a.error.empty(), "an invalid URL is an error");
             HttpRequest q; q.url = "https://no-such-host.invalid/"; q.timeout_seconds = 15; HttpResponse b = http->send(q);
             CHECK(b.status == 0 && !b.error.empty(), "an unreachable host is an error ('%s')", b.error.c_str());
-            HttpRequest f; f.method = "POST"; f.url = "https://api.buzzsprout.com/"; f.body_file = "/no/such/file"; HttpResponse c = http->send(f);
+            HttpRequest f; f.method = "POST"; f.url = "https://www.buzzsprout.com/"; f.body_file = "/no/such/file"; HttpResponse c = http->send(f);
             CHECK(c.status == 0 && c.error.find("couldn't read") != std::string::npos, "a missing upload file is an error ('%s')", c.error.c_str());
         }
     }
