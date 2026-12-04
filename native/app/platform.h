@@ -5,6 +5,22 @@
 
 namespace platform {
 
+// Words that differ by system. The record shortcut is Ctrl+R on Windows and Cmd+R on a Mac (Dear ImGui reports Cmd as "Ctrl"
+// there, so the key handling is the same on both and only the label changes).
+#ifdef __APPLE__
+inline const char* shortcut_key() { return "Cmd"; }
+inline const char* app_kind() { return "Mac desktop app"; }
+inline const char* credential_store_name() { return "the Mac Keychain"; }
+inline const char* sound_settings_name() { return "the Mac's Sound settings"; }
+inline const char* denoise_binary() { return "deep-filter"; }
+#else
+inline const char* shortcut_key() { return "Ctrl"; }
+inline const char* app_kind() { return "Windows desktop app"; }
+inline const char* credential_store_name() { return "Windows Credential Manager"; }
+inline const char* sound_settings_name() { return "Windows' Sound settings"; }
+inline const char* denoise_binary() { return "deep-filter.exe"; }
+#endif
+
 bool system_prefers_dark();                              // the OS is set to dark mode for apps (true if it can't tell)
 std::string exe_dir();                                   // folder holding PodStudio.exe
 // Native "Open" / "Save" dialogs. `patterns` like "*.wav;*.mp3". Return "" if cancelled or unavailable.

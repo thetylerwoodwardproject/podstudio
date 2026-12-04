@@ -129,7 +129,14 @@ jobs:
       - name: Configure
         run: cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
       - name: Build the tests
-        run: cmake --build native/build --parallel "$(sysctl -n hw.ncpu)" --target core_tests buzz_tests update_tests curve_tests podmic_tests engine_tests
+        run: cmake --build native/build --parallel "$(sysctl -n hw.ncpu)" --target core_tests buzz_tests update_tests curve_tests podmic_tests engine_tests mac_tests
+      - name: A temporary keychain for the Keychain tests
+        run: |
+          security create-keychain -p ci "$RUNNER_TEMP/test.keychain-db"
+          security set-keychain-settings -lut 3600 "$RUNNER_TEMP/test.keychain-db"
+          security unlock-keychain -p ci "$RUNNER_TEMP/test.keychain-db"
+          security list-keychains -d user -s "$RUNNER_TEMP/test.keychain-db"
+          security default-keychain -s "$RUNNER_TEMP/test.keychain-db"
       - name: Tests
         run: |
           .venv/bin/python native/tests/make_reference.py native/build/reference > /dev/null

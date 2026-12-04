@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include "app.h"
+#include "platform.h"
 #include <misc/cpp/imgui_stdlib.h>
 #include "platform.h"
 #include "theme.h"
@@ -21,7 +22,7 @@ namespace {
 #ifndef PS_VERSION
 #define PS_VERSION "dev"
 #endif
-const std::string kUserAgent = std::string("PodStudio/") + PS_VERSION + " (Windows desktop app)";
+const std::string kUserAgent = std::string("PodStudio/") + PS_VERSION + " (" + std::string(platform::app_kind()) + ")";
 
 std::string str_of(const json& j, const char* k, const std::string& d = "") { return j.is_object() && j.contains(k) && j[k].is_string() ? j[k].get<std::string>() : d; }
 int int_of(const json& j, const char* k) { return j.is_object() && j.contains(k) && j[k].is_number() ? j[k].get<int>() : 0; }
@@ -221,7 +222,7 @@ void App::page_publish(ImVec2 avail) {
 
     // ---- buzzsprout
     ImGui::BeginGroup();
-    if (ui::card_begin("##account", ImVec2(cw, px(200)), "Buzzsprout", buzz_connected_ ? "Connected. Your token is kept in Windows Credential Manager." : "Paste your API token (Buzzsprout: Profile, then API).")) {
+    if (ui::card_begin("##account", ImVec2(cw, px(200)), "Buzzsprout", buzz_connected_ ? (std::string("Connected. Your token is kept in ") + platform::credential_store_name() + ".").c_str() : "Paste your API token (Buzzsprout: Profile, then API).")) {
         const float fw = cw - px(36);
         if (!buzz_connected_) {
             ImGui::SetNextItemWidth(fw - px(110));

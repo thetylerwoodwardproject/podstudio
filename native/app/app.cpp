@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -27,6 +28,12 @@ using namespace theme;
 namespace ps {
 
 namespace {
+
+std::string lower(std::string s) {
+    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+const std::string kUserAgent = std::string("PodStudio/") + PS_VERSION + " (" + platform::app_kind() + ")";
 
 ImGuiKey key_for(const std::string& k) {
     if (k.size() != 1) return ImGuiKey_None;
@@ -197,7 +204,7 @@ void App::poll_inputs() {
         std::string e;
         if (engine_.open_input(inputs_[size_t(idx)], e)) { source_name_ = inputs_[size_t(idx)].name; cur_input_ = inputs_[size_t(idx)]; have_cur_input_ = true; }
         else audio_error_ = e;
-    } else if (idx < 0 && engine_.input_open() && !engine_.recording() && source_name_.find("PodMic") != std::string::npos) {
+    } else if (idx < 0 && engine_.input_open() && !engine_.recording() && lower(source_name_).find("podmic") != std::string::npos) {
         engine_.close_input(); source_name_.clear();
     }
 }
@@ -632,7 +639,10 @@ void App::record_control(ImVec2 pos, float w, float h, bool compact) {
     ImVec2 rp = ImGui::GetCursorScreenPos();
     if (ImGui::InvisibleButton("##sbrec", ImVec2(w, h)) && (ready || rec)) { rec ? stop_record() : start_record(); }
     const bool hov = ImGui::IsItemHovered() && (ready || rec);
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip(rec ? "Stop recording (Ctrl+R)" : ready ? "Start recording (Ctrl+R)" : "Connect your PodMic to record");
+    if (ImGui::IsItemHovered()) {
+        if (ready || rec) ImGui::SetTooltip("%s recording (%s+R)", rec ? "Stop" : "Start", platform::shortcut_key());
+        else ImGui::SetTooltip("Connect your PodMic to record");
+    }
     const float pulse = rec ? 0.5f + 0.5f * std::sin(float(ImGui::GetTime()) * 5.f) : 0.f;
     const ImVec2 rq(rp.x + w, rp.y + h);
     const float cy = rp.y + h / 2;
@@ -942,7 +952,7 @@ void App::update_check_async() {
     update_busy_ = true;
     update_thread_ = std::thread([this] {
         std::optional<updates::UpdateInfo> info; std::string err;
-        try { info = updates::check(*http_, std::string(PS_VERSION) + "-" + PS_REVISION, std::string("PodStudio/") + PS_VERSION + " (Windows desktop app)"); }
+        try { info = updates::check(*http_, std::string(PS_VERSION) + "-" + PS_REVISION, kUserAgent); }
         catch (const std::exception& e) { err = e.what(); }
         std::lock_guard<std::mutex> l(update_mu_);
         update_error_ = err;
@@ -968,7 +978,7 @@ void App::update_download_async() {
     update_thread_ = std::thread([this, info] {
         std::string path, err;
         try {
-            path = updates::download(*http_, info, platform::exe_dir() + "/../update-cache", std::string("PodStudio/") + PS_VERSION + " (Windows desktop app)",
+            path = updates::download(*http_, info, platform::exe_dir() + "/../update-cache", kUserAgent,
                                      [this](uint64_t a, uint64_t b) { update_frac_ = b ? float(double(a) / double(b)) : -1.f; });
         } catch (const std::exception& e) { err = e.what(); }
         std::lock_guard<std::mutex> l(update_mu_);
