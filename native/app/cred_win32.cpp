@@ -13,8 +13,6 @@
 
 namespace ps {
 
-bool in_demo_mode() { return std::getenv("PODSTUDIO_DEMO") != nullptr; }
-
 namespace credstore {
 namespace {
 const wchar_t* kTarget = L"PodStudio: Buzzsprout API token";

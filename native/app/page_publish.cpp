@@ -116,7 +116,7 @@ void App::buzz_upload() {
 
         if (!snap.art.empty() && file_exists(snap.root + "/" + snap.art)) {
             std::error_code ec;
-            const std::string sig = std::to_string(fs::file_size(snap.root + "/" + snap.art, ec)) + ":" + std::to_string(fs::last_write_time(snap.root + "/" + snap.art, ec).time_since_epoch().count());
+            const std::string sig = std::to_string(fs::file_size(snap.root + "/" + snap.art, ec)) + ":" + std::to_string(static_cast<long long>(fs::last_write_time(snap.root + "/" + snap.art, ec).time_since_epoch().count()));
             if (bz.value("art_sig", "") != sig) {                              // only when it changed
                 say("Uploading cover art...");
                 c.set_artwork(pid, eid, snap.root + "/" + snap.art, expl);

@@ -17,6 +17,7 @@ Rebuild the app for Macs with an M-series chip.
 - **Reuse:** the platform-neutral `native/core/` (loudness, limiter, ducking, project files, PodMic protocol) and the interface.
 - **New for Mac:** graphics (Metal), audio (CoreAudio), USB control of the mic (IOKit HID), token storage (Keychain), MP3 export, a signed and notarized `.dmg`.
 - **Testing:** on a real Mac with a PodMic USB.
+- **Plan:** [plans/macos.md](plans/macos.md), in milestones. The Mac builds unsigned for now (no Apple Developer account yet), and updates by downloading the new `.dmg`.
 
 ### Then Linux (Debian and Ubuntu, `.deb` only)
 
@@ -36,6 +37,15 @@ Bring the native app to Debian and Ubuntu (and relatives such as Mint and Pop!_O
 ### Transcription
 
 Local transcription with Whisper, off by default. Turn it on and pick a model that fits your computer, from tiny up to turbo (English-only or multilingual, full size or a smaller quantized download). PodStudio downloads it and transcribes the voice track while it masters each episode. The transcript comes out as txt, srt and vtt, you can edit it inside the app, and it can be sent to your podcast host with the episode. If the host already has a transcript (Buzzsprout makes its own), PodStudio warns you and lets you choose whether to replace it. It uses the C++ port, [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing leaves your computer except the model download. See the [plan](plans/transcription.md).
+
+### Hotkey sets
+
+Today a new session starts with eight empty pads. The only time pads carry over is "next take", which copies them when you record again in a session that already has a take. This makes that work on purpose.
+
+- **Copy hotkeys from another session.** Pick a session and bring its pads and sounds in. Either replace everything, or fill only the empty pads.
+- **A default set.** A stack of hotkeys that every new session starts with, like your intro music and applause. Save the current pads as your default from any session, and reset a session back to the default.
+- **Each session keeps its own copy.** The sounds are copied into the session, not linked, so changing the default later never changes how an old episode re-masters.
+- **To settle when it's built.** Whether some pads can be "pinned" so they're always there and can't be removed by accident, or whether the default is just a starting point you can change freely.
 
 ### Script and prompter
 

@@ -101,7 +101,7 @@ void App::init() {
     }
     if (std::getenv("PODSTUDIO_DEMO_ABOUT")) open_about_popup_ = true;
     if (std::getenv("PODSTUDIO_DEMO_RENDER") && have_proj_) render_async();      // previews: show a finished render
-    if (demo_ && engine_ok_) { std::string e; engine_.open_demo(e); source_name_ = "Demo signal"; have_cur_input_ = true; }
+    if (demo_ && engine_ok_ && !std::getenv("PODSTUDIO_DEMO_NOMIC")) { std::string e; engine_.open_demo(e); source_name_ = "Demo signal"; have_cur_input_ = true; }
 }
 
 void App::toast(const std::string& m) { toast_msg_ = m; toast_until_ = now_ + 3.2; }
@@ -871,7 +871,7 @@ void App::about_popup() {
         };
         for (auto& c : credits) {                                            // one line each: what, then who
             ImVec2 p = ImGui::GetCursorScreenPos();
-            ImGui::GetWindowDrawList()->AddText(fonts.sm, fonts.sm->FontSize, p, hex(kDim), c[0]);
+            ImGui::GetWindowDrawList()->AddText(fonts.sm, ui::font_px(fonts.sm), p, hex(kDim), c[0]);
             ImGui::SetCursorScreenPos(ImVec2(p.x + px(190), p.y - px(1)));
             ImGui::TextUnformatted(c[1]);
             ImGui::Dummy(ImVec2(0, px(1)));

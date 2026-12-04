@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         run: |
           cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
-          cmake --build native/build --config Release --target PodStudio core_tests buzz_tests update_tests curve_tests windows_tests engine_tests --parallel
+          cmake --build native/build --config Release --target PodStudio core_tests buzz_tests update_tests curve_tests podmic_tests windows_tests engine_tests --parallel
       - name: Core tests (the C++ must match the Python implementation)
         shell: bash
         run: |
@@ -38,6 +38,7 @@ jobs:
           native/build/Release/buzz_tests.exe native/build
           native/build/Release/update_tests.exe native/build
           native/build/Release/curve_tests.exe
+          native/build/Release/podmic_tests.exe
           native/build/Release/engine_tests.exe native/build
           native/build/Release/windows_tests.exe native/build
       - name: DeepFilterNet (optional noise reduction)
@@ -106,4 +107,47 @@ jobs:
           name: native-windows
           path: |
             dist/PodStudio-*-x64-*
+            shots/*.png
+
+  native-macos:
+    # The Mac port, in steps (see docs/plans/macos.md). So far: the core and engine tests run on Apple silicon (M0), and the app
+    # starts, draws every screen offscreen and is wrapped into an ad-hoc signed PodStudio.app (M1).
+    runs-on: macos-15          # Apple silicon. macos-latest is now macos-26, a scarce pool where jobs got cancelled with "not acquired by Runner". macos-14 was retired.
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python for the reference data and the screenshot check
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet numpy scipy soundfile pillow
+      - name: Version
+        id: ver
+        run: |
+          echo "version=$(cat native/VERSION)" >> "$GITHUB_OUTPUT"
+          echo "revision=$(cat native/REVISION 2>/dev/null || echo 1)" >> "$GITHUB_OUTPUT"
+      - name: What graphics does this runner have?
+        run: system_profiler SPDisplaysDataType || true
+      - name: Configure
+        run: cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+      - name: Build the tests
+        run: cmake --build native/build --parallel "$(sysctl -n hw.ncpu)" --target core_tests buzz_tests update_tests curve_tests podmic_tests engine_tests
+      - name: Tests
+        run: |
+          .venv/bin/python native/tests/make_reference.py native/build/reference > /dev/null
+          cd native/build
+          ctest --output-on-failure
+      - name: Build the app
+        id: build_app
+        # -k keeps going after an error, so one run shows every compile error instead of only the first
+        run: cmake --build native/build --parallel "$(sysctl -n hw.ncpu)" --target PodStudio -- -k
+      - name: Screenshots (the app draws each screen offscreen)
+        run: PYTHON="$PWD/.venv/bin/python" ./native/tools/ci-screenshots.sh native/build/PodStudio "$PWD/shots"
+      - name: App bundle (ad-hoc signed)
+        if: ${{ !cancelled() && steps.build_app.outcome == 'success' }}      # even if the screenshots failed, so there is an app to try
+        run: ./native/tools/make-app-bundle.sh native/build/PodStudio "${{ steps.ver.outputs.version }}" "${{ steps.ver.outputs.revision }}" "$PWD/dist"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-macos
+          path: |
+            dist/PodStudio-macos.zip
             shots/*.png

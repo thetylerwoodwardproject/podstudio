@@ -6,6 +6,7 @@
 #ifdef _WIN32
 #define MA_ENABLE_ONLY_SPECIFIC_BACKENDS
 #define MA_ENABLE_WASAPI
+#define MA_ENABLE_NULL                                  // PODSTUDIO_NULL_AUDIO (below) needs it when the backends are listed by hand
 #endif
 #define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio.h>
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <chrono>
 #include <cstring>
 
@@ -75,7 +77,10 @@ Engine::~Engine() {
 
 bool Engine::init(std::string& err) {
     ctx_ = new ma_context;
-    if (ma_context_init(nullptr, 0, nullptr, ctx_) != MA_SUCCESS) { err = "no audio system available"; delete ctx_; ctx_ = nullptr; return false; }
+    // PODSTUDIO_NULL_AUDIO=1 uses miniaudio's null backend (no sound hardware, but real devices and threads), for CI runners.
+    const ma_backend null_only[] = {ma_backend_null};
+    const bool null_audio = std::getenv("PODSTUDIO_NULL_AUDIO") != nullptr;
+    if (ma_context_init(null_audio ? null_only : nullptr, null_audio ? 1 : 0, nullptr, ctx_) != MA_SUCCESS) { err = "no audio system available"; delete ctx_; ctx_ = nullptr; return false; }
     ring_ = std::make_unique<Ring>();
     play_ = new ma_device;
     ma_device_config c = ma_device_config_init(ma_device_type_playback);

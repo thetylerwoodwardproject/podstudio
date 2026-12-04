@@ -47,6 +47,7 @@ void label_dim(const char* text);
 void label_value(const char* label, const char* value, ImU32 value_color = 0);
 ImVec2 text_size(ImFont* f, const char* t);
 void text_at(ImDrawList* dl, ImFont* f, ImVec2 p, ImU32 col, const char* t);
+float font_px(ImFont* f);                                    // the size a font is really drawn at (see theme::setup)
 // Slider with a label above, a value readout on the right, and the app's look. Returns true on change.
 bool slider_row(const char* label, float* v, float lo, float hi, const char* fmt, float w, const char* hint = nullptr);
 
